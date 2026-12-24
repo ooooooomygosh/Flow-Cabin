@@ -1,7 +1,8 @@
 // The ivory board above the window: the line of the day, how far one has come and what comes next. It is there to be read, there is nothing to press on it.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { focus, useReading } from '../../focus/index.tsx';
-import { UNDER } from '../../scene/area.ts';
+import { sideNow } from '../../app/nav.ts';
+import { UNDER, area } from '../../scene/area.ts';
 import { onMap, mapNow, shown, theStage, type Map2 } from '../../scene/look.ts';
 import { hourNow, lightAt, scene } from '../../scene/state.ts';
 import { cx } from '../../ui/index.tsx';
@@ -21,7 +22,7 @@ export function Board() {
   // The strip lies over the painting, and a flat window cuts it: first at the foot, as far as the cat's paws, then at the head. Then the board hangs lower,
   // wood and brass and all, instead of losing half its words, and stays there when the strip goes; a narrow one only moves the words together.
   useLayoutEffect(() => {
-    const el = box.current!, put = (m: Map2) => { const st = theStage(), r = st?.part(); if (!r) return; const a = st!.art, high = Math.max(r.y, UNDER); if (st!.scene === 'train' && a) a.focus = [a.focus[0], lookAt(r, r.y, r.y + r.h, a.size[1], m.k)]; const top = (high - m.oy) / m.k, dy = top <= 26 ? 0 : Math.min(top - Y, (top - 26) * 3); el.style.transform = dy ? `translateY(${dy.toFixed(1)}px)` : ''; setHung(dy > 0); document.documentElement.classList.toggle('tr-hung', dy > 0 && m.oy + (Y + H) * m.k > 10); /* then its wood lies over the drop of glass under the name (app.css) */
+    const el = box.current!, put = (m: Map2) => { const st = theStage(), r = st?.part() ?? area(innerWidth, innerHeight, sideNow()), a = st?.art, high = Math.max(r.y, UNDER); if (st?.scene === 'train' && a) a.focus = [a.focus[0], lookAt(r, r.y, r.y + r.h, a.size[1], m.k)]; const top = (high - m.oy) / m.k, dy = top <= 26 ? 0 : Math.min(top - Y, (top - 26) * 3); el.style.transform = dy ? `translateY(${dy.toFixed(1)}px)` : ''; setHung(dy > 0); document.documentElement.classList.toggle('tr-hung', dy > 0 && m.oy + (Y + H) * m.k > 10); /* then its wood lies over the drop of glass under the name (app.css) */
       el.style.setProperty('--l', `${Math.max(27, (r.x - m.ox) / m.k + 16 - X).toFixed(0)}px`); el.style.setProperty('--r', `${Math.max(27, X + W - (r.x + r.w - m.ox) / m.k + 16).toFixed(0)}px`); };
     put(mapNow()); const off = onMap(put); return () => { off(); document.documentElement.classList.remove('tr-hung'); };
   }, []);

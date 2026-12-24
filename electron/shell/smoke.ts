@@ -135,6 +135,8 @@ export async function runSmoke(o: SmokeOptions): Promise<void> {
       return until('the song on the bar', () => c.executeJavaScript(`document.querySelector('.dk-name b, .li-names h2')?.textContent`));
     });
     await check('the room is painted', () => painted('the room', w));
+    // Where the graphics chip can draw, the living room has to be there. Only a machine without one (some build runners) may show the painting that hangs in its place.
+    await check('it lives where it can', () => c.executeJavaScript(`(() => { const gl = !!document.createElement('canvas').getContext('webgl2'), hangs = !!document.querySelector('.stage .hangs'); return gl !== hangs && (gl ? 'drawn' : 'hangs there'); })()`));
     await check('one press and it plays', async () => { await press('播放'); return until('the music', () => c.executeJavaScript(`!!document.querySelector('.dock [aria-label="暂停"]') && document.querySelector('.dk-tail').textContent.startsWith('0:02') && document.querySelector('.dk-tail').textContent`)); });
     await check('its words are there', () => until('the words', () => text('唱到这一句')));
     await check('the picture of the room', () => shot(w, 'room.png'));

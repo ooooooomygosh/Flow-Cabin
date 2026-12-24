@@ -10,6 +10,7 @@ import { goldNow, hourNow, roomLight, scene, skyAt } from './state.ts';
 import { isNew, onFlash } from '../outside/store.ts';
 import { AIR } from '../outside/weather.ts';
 import { unlit } from './unlit.ts';
+import { Still, canDraw } from './Still.tsx';
 import { mapNow, onMap, pane, setMap, setStage, setWaker, shown } from './look.ts';
 import { ofTrack } from './covers.ts';
 import { effect } from '../ambience/index.ts';
@@ -47,17 +48,17 @@ let dawned = false; const LATE = 5000;
 function useDawn(hidden: boolean): void {
   useLayoutEffect(() => { if (dawned) return; const c = document.documentElement.classList, up = () => { dawned = true; c.remove('dawn'); }; if (hidden) { up(); return; } c.add('dawn'); const lit = on('room:lit', up), late = setTimeout(up, LATE); return () => { lit(); clearTimeout(late); c.remove('dawn'); }; }, [hidden]);
 }
-let tries = 0; const still = matchMedia('(prefers-reduced-motion: reduce)');
+let tries = 0; const calm = matchMedia('(prefers-reduced-motion: reduce)');
 function Scene({ hidden, again }: { hidden: boolean; again: () => void }) {
   const ref = useRef<HTMLCanvasElement>(null), pins = useRef<HTMLDivElement>(null), stage = useRef<Stage | null>(null), paused = useRef(hidden), run = useRef<(() => void) | null>(null), wakeAt = useRef(0);
   const [tip, setTip] = useState<{ name: string; text: string; x: number; y: number; by?: 'l' | 'r' } | null>(null), word = useRef<HTMLDivElement>(null), under = useRef<string | null>(null), light = scene.use((s) => roomLight(hourNow(s.hour))); const at = shown.use((s) => s.at), wanted = nav.use((s) => roomOf(s.view)), sits = nav.use((s) => isPlace(s.view)), works = focus.use(atWork), hushed = useRef<string | null>(null); // a thing that has just been clicked: it has kept its word and says nothing more until the hand has left it
-  paused.current = hidden; const wake = (ms = 1500) => { wakeAt.current = Math.max(wakeAt.current, performance.now() + ms); run.current?.(); };
+  const { still, drawn } = pane.use(); paused.current = hidden; const wake = (ms = 1500) => { wakeAt.current = Math.max(wakeAt.current, performance.now() + ms); run.current?.(); };
   useEffect(() => { if (hidden) { setTip(null); run.current?.(); } else wake(); }, [hidden]);
 
   useEffect(() => onMap((m) => { const el = pins.current; if (el) { el.style.transform = `matrix(${m.k}, 0, 0, ${m.k}, ${m.ox}, ${m.oy})`; } }), []);
   useEffect(() => {
     if (off) { pane.set({ drawn: false }); setTimeout(() => emit('room:lit', {})); return; }
-    let st: Camera; try { st = stage.current = new Camera(ref.current!); tries = 0; } catch (e) { console.warn('scene', e); pane.set({ drawn: false }); emit('room:lit', {}); const t = tries++ < 5 ? setTimeout(again, 1500) : undefined; return () => clearTimeout(t); }
+    let st: Camera; try { st = stage.current = new Camera(ref.current!); tries = 0; pane.set({ still: false }); } catch (e) { console.warn('scene', e); pane.set({ drawn: false, still: true }); const t = setInterval(() => { if (tries < 5 && canDraw()) { tries++; again(); } }, 10_000); return () => clearInterval(t); } // the chip may come back; until then the painting hangs there, and nothing that lies on it is made anew
     const subs: (() => void)[] = [], pace = createPace(); let alive = true; let glass: Glass | null = null; try { glass = new Glass(st); } catch (e) { console.warn('glass', e); } pane.set({ drawn: !!glass }); // the room goes on without it
     st.last = (dt) => { if (dock.painted) glass?.draw(dt); st.dusk = lying.shade; }; const pour = () => dock.on(alive && !!glass && !!st.scene && seen(nav.get().view)); /* over a page, also while a room is shown behind it, the page has a glass of its own */ setStage(st); setWaker(wake); st.onNews = () => wake(1200); st.onView = setMap;
     let visible = true, due = 0; ref.current!.addEventListener('webglcontextlost', () => { if (alive) { dock.on(false); stop(); run.current = null; setTimeout(() => { if (alive) again(); }, 500); } });
@@ -73,7 +74,7 @@ function Scene({ hidden, again }: { hidden: boolean; again: () => void }) {
     subs.push(nav.subscribe((s, p) => { if (s.view !== p.view) pour(); if (s.view !== p.view && seen(s.view)) { missed = 0; void enter(); } if (s.idle !== p.idle || s.view !== p.view) setTip(null); if (sideNow(s) !== sideNow(p) || seen(s.view) !== seen(p.view)) { place(seen(s.view) && !seen(p.view)); setTip(null); } }));
     // stores → pictures
     const follow = () => { const s = scene.get(), light: Light = roomLight(hourNow(s.hour)), sky = skyAt(hourNow(s.hour)); Object.assign(st.wish, { light, sky: sky === 'night' ? light : sky, rain: s.rain, snow: s.snow, wind: s.wind, cloud: s.cloud, fog: s.fog, thunder: s.thunder, gold: goldNow(hourNow(s.hour)), grey: s.grey, white: s.white, quick: !s.follow || isNew(), fresh: isNew() && !st.scene, dark: light === 'dim' ? 1 : 0 }); const at = shown.get().at; if (at) dress(at); }; follow(); // a room may have wishes of its own about the weather
-    let quality = scene.get().quality; subs.push(onFlash((power) => { if (!still.matches) st.strike(power); }), scene.subscribe((s, p) => { follow(); if (!AIR.some((k) => s[k] !== p[k])) wake(); if (s.style !== p.style) void enter(); if (s.quality !== quality) { quality = s.quality; pace.reset(); fit(); } }));
+    let quality = scene.get().quality; subs.push(onFlash((power) => { if (!calm.matches) st.strike(power); }), scene.subscribe((s, p) => { follow(); if (!AIR.some((k) => s[k] !== p[k])) wake(); if (s.style !== p.style) void enter(); if (s.quality !== quality) { quality = s.quality; pace.reset(); fit(); } }));
     subs.push(bridge.window.onVisible((v) => { visible = v; if (v) wake(); else run.current?.(); }));
 
     // the record that is on: its label on the turntables, its sleeve wherever one is shown
@@ -121,7 +122,8 @@ function Scene({ hidden, again }: { hidden: boolean; again: () => void }) {
   // While one room turns into the next, what lies on it comes with the second half: before that it would lie over the room one is leaving.
   const room = at && at === wanted ? ROOMS[at] : null, View = room?.View, late = useMemo(() => !!stage.current?.moving, [at, hidden]); // eslint-disable-line -- as it was when they came
   return (
-    <div className="stage" data-light={light} style={{ visibility: hidden ? 'hidden' : undefined }}>
+    <div className={cx('stage', !drawn && 'plain')} data-light={light} style={{ visibility: hidden ? 'hidden' : undefined }}>
+      {still && <Safe><Still /></Safe>}
       <canvas ref={ref} onPointerMove={move} onPointerLeave={() => { if (stage.current) over(null); hushed.current = null; setTip(null); }} onClick={click} />
       <div className="pins" ref={pins}>{View && !hidden && <div className={late ? 'pins-in late' : 'pins-in'} key={at}><Safe><View /></Safe></div>}</div>
       <div className={cx('edges', works && at && sits && 'on')} />

@@ -15,7 +15,7 @@ import { aiff, flac, latin, mp3, png, wide, write } from './files.ts';
 
 /** Closed before their folder is removed, since the last save would bring it back. */
 const opened: { close(): Promise<void> }[] = [];
-const temp = (t: { after(f: () => Promise<void>): void }) => { const d = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'cabin-test-'))); t.after(async () => { for (const l of opened.splice(0)) await l.close(); fs.rmSync(d, { recursive: true, force: true }); }); return d; };
+const temp = (t: { after(f: () => Promise<void>): void }) => { const d = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'cabin-test-'))); /* by its long name, as the library calls it: Windows may give a short one */ t.after(async () => { for (const l of opened.splice(0)) await l.close(); fs.rmSync(d, { recursive: true, force: true }); }); return d; };
 const until = async (ok: () => boolean) => { for (let i = 0; i < 500; i++) { if (ok()) return; await new Promise((r) => setTimeout(r, 10)); } assert.fail('waited too long'); };
 
 test('file names', () => {

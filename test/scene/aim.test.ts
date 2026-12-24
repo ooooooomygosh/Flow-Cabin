@@ -48,3 +48,9 @@ test('where a room is going to lie is known before its painting has come: slip a
     const r = area(w, h, false, id), f = framed(JSON.parse(fs.readFileSync(`public/art/${style}/${id}/scene.json`, 'utf8')) as SceneArt, id), m = before(w, h, 0, id); assert.equal(m.k, scaleIn(f.size, r.w, r.h)); assert.ok(Math.abs(-m.ox / m.k - edges(f, r.w, r.h)[0]) < 2, `${style} ${id} ${w}x${h}: ${-m.ox / m.k} ${edges(f, r.w, r.h)[0]}`); assert.ok(m.oy <= r.y && m.oy + f.size[1] * m.k >= r.y + r.h - .01);
   }
 });
+test('where nothing can draw, the painting that hangs there fills the window by itself', () => {
+  for (const id of ROOMS) {
+    assert.ok(art(id).lights.every((l) => [`public/art/ink/${id}`, `public/art/soft/${id}`].every((d) => fs.existsSync(`${d}/room-${l}.webp`) && (!art(id).green || fs.existsSync(`${d}/green/room-${l}.webp`)))), `${id}: a painting is missing`);
+    for (const [w, h] of [...SIZES, [1000, 660], [900, 1100]]) for (const side of [0, 372]) { const m = before(w, h, side, id, true), all = w - side; assert.ok(m.ox <= .01 && m.oy <= .01 && m.ox + 1672 * m.k >= all - .01 && m.oy + 941 * m.k >= h - .01, `${id} ${w}x${h}`); }
+  }
+});

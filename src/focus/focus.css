@@ -1,5 +1,5 @@
 /* The row over the song: what stands on the glass of the player, in pixels of the window. Cream, with a trace of shadow of its own, as if cut into it, like the song under it (src/app/dock/dock.css). */
-.pins.ds { width: 1672px; height: 100%; z-index: 6; } .ds-lies { position: absolute; will-change: translate, opacity; } .quiet .desk-slip.leaves { opacity: 1; /* it goes with the glass (src/app/dock/body.ts) */ }
+.pins.ds { width: 1672px; height: 100%; z-index: 6; } .stage.plain .pins.ds { z-index: 31; /* there the glass is made by the page and lies over the painting: what is written on it lies over the glass */ } .ds-lies { position: absolute; will-change: translate, opacity; } .quiet .desk-slip.leaves { opacity: 1; /* it goes with the glass (src/app/dock/body.ts) */ }
 .desk-slip { --pen: #f8efde; --pen-2: #e9dcc5; --pen-3: rgba(248, 239, 222, .62); --rule: rgba(255, 240, 214, .2); --mark: #f0cf96; --do: #f1e2c4; position: relative; pointer-events: auto; font-size: 13px; line-height: 20px; color: var(--pen); text-shadow: 0 0 1px rgba(20, 11, 4, .55), 0 1px 3px rgba(20, 11, 4, .5); animation: fade .4s .2s backwards; }
 .desk-slip::after { content: ''; position: absolute; left: 14px; right: 14px; bottom: 0; height: 1px; background: var(--rule); }
 .ds-row { display: flex; align-items: center; height: 54px; padding: 0 14px 0 17px; animation: fade var(--mid); }

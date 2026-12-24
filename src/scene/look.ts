@@ -7,7 +7,7 @@ export interface Shown { /** The scene on screen, not only wanted. null until th
 export const shown = createStore<Shown>({ at: null, style: 'ink', art: null });
 
 /** Whether the stage can draw the glass of the player. Where it cannot, the page does it, as it does over pages. */
-export const pane = createStore<{ drawn: boolean }>({ drawn: true });
+export const pane = createStore<{ drawn: boolean; /** Nothing can be drawn at all: a painting hangs there instead of the stage (Still.tsx). */ still: boolean }>({ drawn: true, still: false });
 
 let stage: Stage | null = null;
 /** The stage itself, once there is one: spots, toys, drawn actions. */

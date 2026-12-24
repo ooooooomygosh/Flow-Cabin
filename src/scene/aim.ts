@@ -36,7 +36,7 @@ export function aim(a: Framed, w: number, h: number): [number, number] {
 export const ATTIC: Framed = { size: [1672, 941], focus: [.5, .5], face: [1031, 1332], pets: PETS.days };
 /** Left and right edge of what can be seen, in pixels of the painting. */
 export function edges(a: Framed, w: number, h: number): Span { const W = a.size[0], half = w / scaleIn(a.size, w, h) / 2, x = clamp(aim(a, w, h)[0] * W, half, Math.max(half, W - half)); return [x - half, x + half]; }
-/** Where the painting of a room is going to lie, for what is laid on it before it has come: the same sum as Stage.view(). */
-export function before(w: number, h: number, beside: number, id: SceneId): { k: number; ox: number; oy: number } {
-  const r = area(w, h, beside, id), a = framed({ size: ATTIC.size, focus: [.5, .5], layers: [] }, id), k = scaleIn(a.size, r.w, r.h), [x, y] = aim(a, r.w, r.h), at = (from: number, long: number, size: number, f: number) => from + clamp(long / 2 - f * size * k, long - size * k, 0); return { k, ox: at(r.x, r.w, a.size[0], x), oy: at(r.y, r.h, a.size[1], y) };
+/** Where the painting of a room is going to lie, for what is laid on it before it has come: the same sum as Stage.view(). `whole`: nobody draws its ends out, so it fills the window by itself. */
+export function before(w: number, h: number, beside: number, id: SceneId, whole = false): { k: number; ox: number; oy: number } {
+  const r = area(w, h, beside, whole ? undefined : id), a = framed({ size: ATTIC.size, focus: [.5, .5], layers: [] }, id), k = scaleIn(a.size, r.w, r.h), [x, y] = aim(a, r.w, r.h), at = (from: number, long: number, size: number, f: number) => from + clamp(long / 2 - f * size * k, long - size * k, 0); return { k, ox: at(r.x, r.w, a.size[0], x), oy: at(r.y, r.h, a.size[1], y) };
 }

@@ -7,7 +7,7 @@ import { minutes, mmss } from '../lib/format.ts';
 import { ended, plan, tick, useLineItem, useNextItem, useRunningItem, type Item } from '../plan/index.ts';
 import { Box, Dots } from '../rooms/plan/ink.tsx';
 import { LOW } from '../scene/area.ts';
-import { mapNow, onMap } from '../scene/look.ts';
+import { mapNow, onMap, pane } from '../scene/look.ts';
 import type { SceneId } from '../stage/types.ts';
 import { cx } from '../ui/index.tsx';
 import { begin } from './begin.ts';
@@ -56,7 +56,7 @@ function Row({ b, small, tick: box, part, dial, children }: { b?: string; small?
 function other(): void { told.set({ what: null }); focus.set({ note: '' }); requestAnimationFrame(() => document.querySelector<HTMLElement>('.desk-slip .fn input')?.focus()); }
 /** The flip clock at the desk counts already, and one countdown is enough: whether it can be seen there. A panel may have pushed it out of the picture. */
 function useCounts(at: SceneId): boolean {
-  const sees = () => at === 'desk' && clockSeen(mapNow()), [is, set] = useState(sees); useEffect(() => { set(sees()); return onMap(() => set(sees())); }, [at]); return is; // eslint-disable-line -- `sees` only knows the place
+  const sees = () => at === 'desk' && clockSeen(mapNow()), [is, set] = useState(sees); useEffect(() => { set(sees()); return onMap(() => set(sees())); }, [at]); const { still } = pane.use(); return is && !still; // eslint-disable-line -- `sees` only knows the place
 }
 /** The place on the window. The glass is told where that is and carries the row from there on: it rises when the player opens, and stays under a hand while a panel pushes the picture aside. Words answer as the marks of the player do: a bead of the glass lies under the one the hand is on, and pressed it gives. The second press of a double click is no answer: another row stands there by then. */
 function Lies({ at, className, children }: { at: SceneId; className: string; children: ReactNode }) {

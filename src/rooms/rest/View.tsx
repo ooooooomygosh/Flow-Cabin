@@ -34,7 +34,7 @@ function Glass() {
 function Pane({ rain }: { rain: number }) {
   const ref = useRef<HTMLCanvasElement>(null), glass = useRef<ReturnType<typeof fog> | null>(null), style = shown.use((s) => s.style), [seen, setSeen] = useState(false);
   useEffect(() => {
-    const f = glass.current = fog(ref.current!, { rain: () => scene.get().rain }), cv = theStage()!.canvas; f.dress(shown.get().style, lightNow()); const off = scene.subscribe(() => f.dress(shown.get().style, lightNow())), clock = every(5000, () => f.dress(shown.get().style, lightNow())), up = requestAnimationFrame(() => setSeen(true));
+    const f = glass.current = fog(ref.current!, { rain: () => scene.get().rain }), cv = theStage()?.canvas ?? ref.current!; f.dress(shown.get().style, lightNow()); const off = scene.subscribe(() => f.dress(shown.get().style, lightNow())), clock = every(5000, () => f.dress(shown.get().style, lightNow())), up = requestAnimationFrame(() => setSeen(true));
     let from: [number, number] | null = null, wiped = false;
     const down = (e: PointerEvent) => { if (e.button || theStage()?.pick(e.clientX, e.clientY) !== 'window') return; from = [e.clientX, e.clientY]; wiped = false; };
     const move = (e: PointerEvent) => { if (!from) return; if (!wiped) { if (Math.hypot(e.clientX - from[0], e.clientY - from[1]) < 6) return; wiped = true; cv.setPointerCapture(e.pointerId); f.touch(...from); } f.touch(e.clientX, e.clientY); };
