@@ -6,8 +6,8 @@ import { mapNow, onMap, shown } from '../scene/look.ts';
 import { footOf } from './foot.ts';
 import { names } from '../lib/format.ts';
 import { useCurrent } from '../player/index.ts';
-import { lyricTime, onClock, running, useActive } from './clock.ts';
-import { Fill, putText } from './fill.ts';
+import { useActive } from './clock.ts';
+import { Sung } from './Sung.tsx';
 import { lyrics } from './state.ts';
 import type { LyricLine } from './types.ts';
 import './lyrics.css';
@@ -49,19 +49,5 @@ export function Subtitle() {
     const lay = () => { const f = foot(); k = mapNow().k; el.style.width = `${Math.floor(f.w)}px`; el.style.fontSize = `${f.size.toFixed(2)}px`; put(); look(); };
     lay(); const off = onMap(() => { put(); clearTimeout(timer); timer = setTimeout(lay, 150); }); return () => { off(); clearTimeout(timer); };
   }, [room, look]);
-  return <div ref={ref} className={cx('ly-sub', `ly-${p.font}`)}>{items.map((x) => <Line key={x.key} line={x.line} out={x.out} translation={p.translation} font={p.font} sized={look} />)}</div>;
-}
-
-function Line({ line, out, translation, font, sized }: { line: LyricLine; out: boolean; translation: boolean; font: string; sized: () => void }) {
-  const box = useRef<HTMLDivElement>(null), text = useRef<HTMLDivElement>(null), gone = useRef(out); gone.current = out;
-  useLayoutEffect(() => {
-    const b = text.current!, f = line.words ? (b.replaceChildren(), new Fill(b, line.words)) : null; let raf = 0, later = 0;
-    if (!f) putText(b, line.text); b.classList.toggle('ly-warm', !!f);
-    const tick = () => { cancelAnimationFrame(raf); raf = 0; if (f?.paint(lyricTime(), false) && running() && !gone.current && !document.hidden) raf = requestAnimationFrame(tick); };
-    const size = () => { if (gone.current) return; const l = box.current!; l.classList.remove('ly-long'); l.classList.toggle('ly-long', b.offsetHeight > parseFloat(getComputedStyle(b).fontSize) * 3.2); sized(); // three rows and more are set smaller
-      f?.measure(parseFloat(getComputedStyle(b).fontSize), b.offsetWidth); tick(); };
-    const ro = new ResizeObserver(() => { cancelAnimationFrame(later); later = requestAnimationFrame(size); }); ro.observe(box.current!); size(); const off = onClock(() => { if (!raf) tick(); });
-    return () => { cancelAnimationFrame(raf); cancelAnimationFrame(later); ro.disconnect(); off(); };
-  }, [line, font]); // eslint-disable-line
-  return <div ref={box} className={cx('ly-line', out && 'ly-out')} aria-hidden={out}><div ref={text} className="ly-t" />{translation && line.translation && <div className="ly-t2">{line.translation}</div>}</div>;
+  return <div ref={ref} className={cx('ly-sub', `ly-${p.font}`)}>{items.map((x) => <Sung key={x.key} line={x.line} out={x.out} under={p.translation ? x.line.translation : undefined} font={p.font} sized={look} />)}</div>;
 }

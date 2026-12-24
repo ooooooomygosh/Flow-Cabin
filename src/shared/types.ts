@@ -199,11 +199,17 @@ export interface Bridge {
     /** Opens or closes the small always-on-top window. */
     mini(open: boolean): void;
     isMini: boolean;
-    /** The small window only: moves it, or gives it another size around the middle of its lower edge. Screen pixels. */
-    place(p: { x?: number; y?: number; width?: number; height?: number }): void;
-    /** The small window only: whether presses go through it to what lies below. */
+    /** Which of the windows on the desktop this page is, if it is one: the player, or the words of the song (src/float). */
+    self?: 'player' | 'words';
+    /** Opens or closes one of these. */
+    float(which: 'player' | 'words', open: boolean): void;
+    /** The player only: whether it stays on top of all other windows. */
+    pin(on: boolean): void;
+    /** The small windows only: moves one, or gives it another size: the animals around the middle of their lower edge, the others from the upper left corner. Screen pixels. `slow`: it may take a moment to get there. */
+    place(p: { x?: number; y?: number; width?: number; height?: number; slow?: boolean }): void;
+    /** The animals and the words only: whether presses go through to what lies below. */
     through(on: boolean): void;
-    /** The small window only: the pointer in window pixels, wherever on the screen it is. */
+    /** The animals and the words only: the pointer in window pixels, wherever on the screen it is. */
     onPointer(cb: (p: { x: number; y: number }) => void): () => void;
     /** The small window only: somebody types or clicks, in whatever program. The first press comes at once, the next ones every 16 ms at most. */
     onKeys(cb: (p: Presses) => void): () => void;

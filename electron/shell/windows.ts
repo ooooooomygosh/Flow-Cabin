@@ -1,29 +1,37 @@
-// The two windows: the cabin, and the small one that stays on top.
+// The windows: the cabin, the animals on the desktop, and what comes out of the cabin on its own: the player, and the words of the song (src/float).
 import { app, BrowserWindow, dialog, powerMonitor, screen, shell, type Session, type WebContents } from 'electron';
 import path from 'node:path';
 import { fit, type Hang, type Limits, type Rect } from './bounds.ts';
 import type { State } from './state.ts';
 import { LARGEST, SMALLEST, UNDER, USUAL } from '../../src/mini/shape.ts';
+import { PLAYER, WORDS, type Small } from '../../src/float/shape.ts';
 
 const INK = '#171614', TEXT = '#ece4d4', STRIP = 46;
 const MAIN: Limits = { width: 1360, height: 850, minWidth: 1000, minHeight: 660 };
 const MINI: Limits = { width: USUAL.w, height: USUAL.h, minWidth: SMALLEST.w, minHeight: SMALLEST.h, maxWidth: LARGEST.w, maxHeight: LARGEST.h }, CORNER = { right: 64 + USUAL.card.x + USUAL.card.w - USUAL.w, bottom: -UNDER.card };
 /** Paws stand on the floor of the screen, and then the place of the card lies below it. */
 const HANG: Hang = { side: .5, top: .3, bottom: UNDER.paws };
+/** Where they lie the first time: the player in the upper right corner, the words over the lower edge. Words may hang over an edge by a part of their empty border. */
+const FLOAT: Record<Small, { limits: Limits; hang: Hang; first(area: Rect): Rect }> = {
+  player: { limits: PLAYER, hang: { side: 0, top: 0, bottom: 0 }, first: (a) => ({ x: a.x + a.width - PLAYER.width - 48, y: a.y + 48, width: PLAYER.width, height: PLAYER.height }) },
+  words: { limits: WORDS, hang: { side: .3, top: .3, bottom: 60 }, first: (a) => ({ x: a.x + Math.round((a.width - WORDS.width) / 2), y: a.y + a.height - WORDS.height - 24, width: WORDS.width, height: WORDS.height }) },
+};
 const mac = process.platform === 'darwin';
 
 export interface WindowOptions {
   session: Session; origin: string; state: State;
   /** Smoke test: windows are made and never shown. */
   hidden: boolean;
-  closeToTray(): boolean; quitting(): boolean; quit(): void; miniChanged(): void; /** Whether anybody can see the animals now. */ miniSeen(seen: boolean): void; emit(to: WebContents, name: string, value: unknown): void; log(m: string): void;
+  closeToTray(): boolean; quitting(): boolean; quit(): void; miniChanged(): void; /** One of the others was opened or closed. */ floatChanged(): void; /** Whether anybody can see the animals now. */ miniSeen(seen: boolean): void; emit(to: WebContents, name: string, value: unknown): void; log(m: string): void;
 }
 
 export function createWindows(o: WindowOptions) {
   let main: BrowserWindow | null = null, mini: BrowserWindow | null = null, locked = false, wantMini = false, drawn = false, miniDrawn = false; const tells = new Set<() => void>();
+  const floats: Record<Small, { w: BrowserWindow | null; want: boolean; drawn: boolean }> = { player: { w: null, want: false, drawn: false }, words: { w: null, want: false, drawn: false } };
+  const float = (k: Small): BrowserWindow | null => { const { w } = floats[k]; return w && !w.isDestroyed() ? w : null; };
   const areas = (): Rect[] => { const first = screen.getPrimaryDisplay(); return [first, ...screen.getAllDisplays().filter((d) => d.id !== first.id)].map((d) => d.workArea); };
 
-  function build(view: 'main' | 'mini', more: Electron.BrowserWindowConstructorOptions): BrowserWindow {
+  function build(view: 'main' | 'mini' | Small, more: Electron.BrowserWindowConstructorOptions): BrowserWindow {
     const w = new BrowserWindow({
       show: false, backgroundColor: INK, title: '心流小屋', ...more,
       webPreferences: {
@@ -45,7 +53,7 @@ export function createWindows(o: WindowOptions) {
     c.on('did-finish-load', () => { void c.setVisualZoomLevelLimits(1, 1).catch(() => {}); c.setZoomFactor(1); if (!seen) tell(); });
     w.on('enter-full-screen', () => o.emit(c, 'fullscreen', true)); w.on('leave-full-screen', () => o.emit(c, 'fullscreen', false));
     if (o.hidden) c.setAudioMuted(true);
-    void w.loadURL(`${o.origin}/index.html${view === 'mini' ? '?view=mini' : ''}`).catch((e: Error) => o.log(`page: ${e.message}`));
+    void w.loadURL(`${o.origin}/index.html${view === 'main' ? '' : `?view=${view}`}`).catch((e: Error) => o.log(`page: ${e.message}`));
     return w;
   }
 
@@ -96,7 +104,36 @@ export function createWindows(o: WindowOptions) {
     w.setBounds({ x: Math.round(Math.min(r.x + r.width - b.width * (1 - HANG.side), Math.max(r.x - b.width * HANG.side, p.x))), y: Math.round(Math.min(a.y + a.height - 60, Math.max(a.y - b.height * HANG.top, p.y))), width: b.width, height: b.height });
   }
   /** Presses go through where there is nothing. On Linux the pointer cannot be asked for everywhere, so there the window stays solid. */
-  const passMini = (on: boolean): void => { if (mini && !mini.isDestroyed() && process.platform !== 'linux') mini.setIgnoreMouseEvents(on); };
+  const pass = (w: BrowserWindow, on: boolean): void => { if (!w.isDestroyed() && process.platform !== 'linux') w.setIgnoreMouseEvents(on); };
+
+  /** The player is a window like any other that may stay on top of them. The words have no window one could see: they lie on the desktop, and only they take presses. */
+  function openFloat(k: Small): BrowserWindow {
+    const there = float(k); if (there) return there; const { limits, hang, first } = FLOAT[k], at = fit(o.state.get()[k] ?? first(areas()[0]), areas(), limits, undefined, hang), f = floats[k];
+    const w = (f.w = build(k, k === 'player'
+      ? { ...at, minWidth: limits.minWidth, minHeight: limits.minHeight, maxWidth: limits.maxWidth, frame: false, maximizable: false, fullscreenable: false, title: '心流小屋 · 播放器' }
+      : { ...at, transparent: true, backgroundColor: '#00000000', hasShadow: false, frame: false, ...(mac && { type: 'panel' }), resizable: false, maximizable: false, minimizable: false, fullscreenable: false, skipTaskbar: true, alwaysOnTop: true, title: '心流小屋 · 桌面歌词' }));
+    if (k === 'words') { w.setAlwaysOnTop(true, 'floating'); w.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true }); follow(w); pass(w, true); }
+    f.drawn = false; w.once('ready-to-show', () => { f.drawn = true; if (f.want && !o.hidden) w.showInactive(); });
+    const keep = () => { if (!w.isDestroyed() && !w.isMinimized()) o.state.set({ [k]: w.getBounds() }); }; w.on('resize', keep); w.on('move', keep);
+    // Unlike the animals these are gone when they are closed: a page that nobody looks at takes memory for nothing.
+    const over = () => { if (!o.quitting()) { f.want = false; o.state.set({ [`${k}Open`]: false }); } }; w.on('close', over); w.on('closed', () => { if (f.w === w) { f.w = null; over(); o.floatChanged(); } }); // a page that has crashed is only `closed`
+    w.webContents.on('render-process-gone', () => { if (!o.quitting() && !w.isDestroyed()) w.destroy(); });
+    return w;
+  }
+  function showFloat(k: Small, open: boolean): void {
+    floats[k].want = open; o.state.set({ [`${k}Open`]: open });
+    if (!open) float(k)?.close(); else { const w = openFloat(k); if (!o.hidden && floats[k].drawn) { if (w.isMinimized()) w.restore(); if (k === 'player') w.show(); else w.showInactive(); } }
+    o.floatChanged();
+  }
+  /** Moves it, gives it another size, or both. What does not fit under it goes up: a player at the lower edge that is drawn out grows upwards. */
+  function placeFloat(k: Small, p: { x?: unknown; y?: unknown; width?: unknown; height?: unknown; slow?: unknown }): void {
+    const w = float(k); if (!w || !p || typeof p !== 'object') return; const b = w.getBounds(), { limits, hang } = FLOAT[k], sized = num(p.width) || num(p.height);
+    if (!sized) { if (!num(p.x) || !num(p.y)) return; const { bounds: a, workArea: r } = screen.getDisplayNearestPoint({ x: Math.round(p.x + b.width / 2), y: Math.round(p.y + b.height / 2) }); // in the hand it goes where the hand goes, only never quite off the screen
+      w.setBounds({ x: Math.round(Math.min(r.x + r.width - 80, Math.max(r.x - b.width + 80, p.x))), y: Math.round(Math.min(a.y + a.height - 60, Math.max(r.y - b.height * hang.top, p.y))), width: b.width, height: b.height }); return; }
+    const next = fit({ x: num(p.x) ? p.x : b.x, y: num(p.y) ? p.y : b.y, width: num(p.width) ? p.width : b.width, height: num(p.height) ? p.height : b.height }, areas(), limits, undefined, hang);
+    if (next.x !== b.x || next.y !== b.y || next.width !== b.width || next.height !== b.height) w.setBounds(next, mac && p.slow === true && !o.hidden);
+  }
+  const pinFloat = (k: Small, on: boolean): void => { const w = float(k); if (k === 'player' && w) { w.setAlwaysOnTop(on, 'floating'); } };
 
   function openMini(): BrowserWindow {
     if (mini && !mini.isDestroyed()) return mini;
@@ -132,7 +169,7 @@ export function createWindows(o: WindowOptions) {
   // Monitors were unplugged or rearranged: bring back what ended up outside.
   let settle: NodeJS.Timeout | undefined;
   const recheck = () => { clearTimeout(settle); settle = setTimeout(() => {
-    for (const [w, l, corner, hang] of [[main, MAIN], [mini, MINI, CORNER, HANG]] as const) {
+    for (const [w, l, corner, hang] of [[main, MAIN], [mini, MINI, CORNER, HANG], ...(['player', 'words'] as const).map((k) => [floats[k].w, FLOAT[k].limits, undefined, FLOAT[k].hang] as const)] as const) {
       if (!w || w.isDestroyed() || w.isFullScreen() || w.isMaximized()) continue;
       const now = w.getBounds(), next = fit(now, areas(), l, corner, hang);
       if (next.x !== now.x || next.y !== now.y || next.width !== now.width || next.height !== now.height) w.setBounds(next);
@@ -143,10 +180,11 @@ export function createWindows(o: WindowOptions) {
   powerMonitor.on('lock-screen', () => lock(true)); powerMonitor.on('unlock-screen', () => lock(false));
 
   return {
-    openMain, showMain, showMini, placeMini, passMini,
+    openMain, showMain, showMini, placeMini, passMini: (on: boolean) => { if (mini) pass(mini, on); },
+    float, showFloat, placeFloat, pinFloat, passFloat: (k: Small, on: boolean) => { const w = float(k); if (w && k === 'words') pass(w, on); }, floatOpen: (k: Small) => floats[k].want,
     main: () => (main && !main.isDestroyed() ? main : null), mini: () => (mini && !mini.isDestroyed() ? mini : null),
     miniOpen: () => wantMini,
-    all: () => [main, mini].filter((w): w is BrowserWindow => !!w && !w.isDestroyed()),
+    all: () => [main, mini, floats.player.w, floats.words.w].filter((w): w is BrowserWindow => !!w && !w.isDestroyed()),
   };
 }
 export type Windows = ReturnType<typeof createWindows>;

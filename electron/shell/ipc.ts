@@ -1,7 +1,8 @@
 // The one door between the page and the machine. Values travel as JSON text: a library of forty thousand songs crosses in one piece.
 import { ipcMain, type IpcMainEvent, type IpcMainInvokeEvent, type WebContents, type WebFrameMain } from 'electron';
+import type { Small } from '../../src/float/shape.ts';
 
-export interface Caller { contents: WebContents; mini: boolean }
+export interface Caller { contents: WebContents; mini: boolean; /** The player or the words, when one of these asks. */ float?: Small }
 export type Method = (caller: Caller, ...args: never[]) => unknown;
 export type Reply = { ok: true; value: string | undefined } | { ok: false; code: string; message: string };
 /** Wraps a value that is JSON already. */

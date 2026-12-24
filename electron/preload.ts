@@ -5,7 +5,7 @@ import type { Bridge, LibrarySnapshot, MediaCommand, Presses, RawLyrics, Track, 
 
 type Answer = { ok: true; value: string | undefined } | { ok: false; code: string; message: string };
 interface Raw {
-  platform: Bridge['platform']; version: string; mini: boolean;
+  platform: Bridge['platform']; version: string; view: string;
   call(name: string, args: string): Promise<Answer>;
   send(name: string, args: string): void;
   save(key: string, text: string): Promise<Answer>;
@@ -22,7 +22,7 @@ ipcRenderer.on('cabin:leave', () => { leaving = true; dispatchEvent(new PageTran
 
 const raw: Raw = {
   platform: ({ darwin: 'mac', win32: 'win' } as const)[process.platform as 'darwin'] ?? 'linux',
-  version: flag('version'), mini: flag('view') === 'mini',
+  version: flag('version'), view: flag('view'),
   call: (name, args) => ipcRenderer.invoke('cabin:call', name, args) as Promise<Answer>,
   send: (name, args) => ipcRenderer.send('cabin:send', name, args),
   save: async (key, text) => (leaving ? { ok: true, value: ipcRenderer.sendSync('cabin:save', key, text) as undefined } : ipcRenderer.invoke('cabin:call', 'store.save', JSON.stringify([key, text])) as Promise<Answer>),
@@ -83,7 +83,7 @@ function install(raw: Raw): void {
       lyrics: (t) => call<RawLyrics | null>('music.lyrics', t), lyricCandidates: (t, query) => call('music.lyricCandidates', t, query),
     },
     window: {
-      mini: (open) => send('window.mini', open), isMini: raw.mini, place: (p) => send('window.place', p), through: (v) => send('window.through', v), onPointer: on<{ x: number; y: number }>('pointer'), onKeys: on<Presses>('keys'), fullscreen: (v) => send('window.fullscreen', v ?? null), minimize: () => send('window.minimize'), maximize: () => send('window.maximize'),
+      mini: (open) => send('window.mini', open), isMini: raw.view === 'mini', self: raw.view === 'player' || raw.view === 'words' ? raw.view : undefined, float: (which, open) => send('window.float', which, open), pin: (v) => send('window.pin', v), place: (p) => send('window.place', p), through: (v) => send('window.through', v), onPointer: on<{ x: number; y: number }>('pointer'), onKeys: on<Presses>('keys'), fullscreen: (v) => send('window.fullscreen', v ?? null), minimize: () => send('window.minimize'), maximize: () => send('window.maximize'),
       close: () => send('window.close'), show: () => send('window.show'), onVisible: state('visible', true), onFullscreen: state('fullscreen', false),
     },
     sky: { now: (p) => call('sky.now', p), places: (q) => call('sky.places', q) },

@@ -15,13 +15,19 @@ let held: number | null = null;
 export function holdLyrics(at: number | null): void { if (at === held) return; held = at; for (const f of wakers) f(); }
 export const isHeld = () => held != null;
 
+/** A window of its own has no player in it: there somebody else knows how far the song is, and takes it to another place. */
+export interface Source { time(): number; running(): boolean; /** Calls back when any of that changes. */ on(fn: () => void): () => void; go(at: number): void }
+let source: Source | null = null;
+export const hearFrom = (s: Source): void => { source = s; };
+export const goTo = (at: number): boolean => { source?.go(at); return !!source; };
+
 export const isFake = () => fake != null;
-const songTime = () => (held != null ? held : fake ? fake.at + (fake.run ? (performance.now() - fake.from) / 1000 : 0) : position());
+const songTime = () => (held != null ? held : fake ? fake.at + (fake.run ? (performance.now() - fake.from) / 1000 : 0) : source ? source.time() : position());
 /** Song position plus this song's offset. Safe to call every frame. */
 export const lyricTime = () => songTime() + lyrics.get().offset;
-export const running = () => (held != null ? false : fake ? fake.run : player.get().playing && !player.get().loading);
+export const running = () => (held != null ? false : fake ? fake.run : source ? source.running() : player.get().playing && !player.get().loading);
 /** Called when the music starts, stops, or reports a new time. */
-export function onClock(fn: () => void): () => void { wakers.add(fn); const off = player.subscribe((s, p) => { if (s.time !== p.time || s.playing !== p.playing || s.loading !== p.loading) fn(); }); return () => { wakers.delete(fn); off(); }; }
+export function onClock(fn: () => void): () => void { wakers.add(fn); const off = source ? source.on(fn) : player.subscribe((s, p) => { if (s.time !== p.time || s.playing !== p.playing || s.loading !== p.loading) fn(); }); return () => { wakers.delete(fn); off(); }; }
 
 export interface Active { index: number; line: LyricLine | null; next: LyricLine | null }
 const NONE: Active = { index: -1, line: null, next: null };

@@ -3,6 +3,7 @@ import type { Bridge } from '../shared/types.ts';
 import { toast } from '../lib/bus.ts';
 import { nowUrl, readNow, readTowns, townUrl } from '../shared/sky.ts';
 import { USUAL } from '../mini/shape.ts';
+import { PLAYER, SMALLS, WORDS, type Small } from '../float/shape.ts';
 import { problem, searchLyrics } from './lrclib.ts';
 import { watchDrops, webLibrary } from './web-library.ts';
 import { webStore } from './web-store.ts';
@@ -10,9 +11,9 @@ import { webStore } from './web-store.ts';
 const VERSION = '4.0.0';
 async function json(url: string): Promise<unknown> { const res = await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(10_000) }); if (!res.ok) throw new Error(String(res.status)); return res.json(); }
 export function createWebBridge(): Bridge {
-  const isMini = new URLSearchParams(location.search).get('view') === 'mini', off = () => () => {};
-  let small: Window | null = null;
-  if (!isMini) watchDrops();
+  const view = new URLSearchParams(location.search).get('view'), isMini = view === 'mini', self = SMALLS.find((k) => k === view), off = () => () => {};
+  let small: Window | null = null; const floats: Partial<Record<Small, Window | null>> = {};
+  if (!isMini && !self) watchDrops();
   const listen = (target: EventTarget, type: string, fn: () => void) => { target.addEventListener(type, fn); return () => target.removeEventListener(type, fn); };
   return {
     platform: 'web', version: VERSION,
@@ -35,14 +36,19 @@ export function createWebBridge(): Bridge {
         if (small && !small.closed) { small.focus(); return; }
         const u = new URL(location.href); u.search = '?view=mini'; small = window.open(u, 'cabin-mini', `popup,width=${USUAL.w},height=${USUAL.h}`); if (!small) toast('浏览器拦住了小窗，允许弹出窗口就好');
       },
-      place(p) { if (p.width && p.height) window.resizeTo(p.width + outerWidth - innerWidth, p.height + outerHeight - innerHeight); if (p.x != null && p.y != null) window.moveTo(p.x, p.y); },
+      self, pin() {},
+      float(which, open) {
+        if (self === which) { if (!open) window.close(); return; } const there = floats[which]; if (!open) { there?.close(); floats[which] = null; return; } if (there && !there.closed) { there.focus(); return; }
+        const u = new URL(location.href), { width, height } = which === 'player' ? PLAYER : WORDS; u.search = `?view=${which}`; if (!(floats[which] = window.open(u, `cabin-${which}`, `popup,width=${width},height=${height}`))) toast('浏览器拦住了小窗，允许弹出窗口就好');
+      },
+      place(p) { if (p.width || p.height) window.resizeTo((p.width ?? innerWidth) + outerWidth - innerWidth, (p.height ?? innerHeight) + outerHeight - innerHeight); if (p.x != null && p.y != null) window.moveTo(p.x, p.y); },
       through() {}, onPointer: (cb) => { const f = (e: PointerEvent) => cb({ x: e.clientX, y: e.clientY }), gone = () => cb({ x: -9999, y: -9999 }); addEventListener('pointermove', f); document.documentElement.addEventListener('pointerleave', gone); return () => { removeEventListener('pointermove', f); document.documentElement.removeEventListener('pointerleave', gone); }; },
       /** A page hears only its own keys. Shift and its like, and a key that is held down, do not count: so it is on the Mac. */
       onKeys(cb) { const key = (e: KeyboardEvent) => { if (!e.repeat && !/^(Shift|Control|Alt|Meta|CapsLock|Fn)$/.test(e.key)) cb({ keys: 1, clicks: 0 }); }, click = (e: PointerEvent) => { if (!e.button) cb({ keys: 0, clicks: 1 }); }; addEventListener('keydown', key, true); addEventListener('pointerdown', click, true); return () => { removeEventListener('keydown', key, true); removeEventListener('pointerdown', click, true); }; },
       fullscreen(on) { const now = !!document.fullscreenElement, want = on ?? !now; if (want === now) return; if (want) document.documentElement.requestFullscreen?.().catch(() => {}); else void document.exitFullscreen().catch(() => {}); },
       minimize() {}, maximize() { this.fullscreen(); }, close() { window.close(); },
       /** The small window can outlive the page that opened it; then the room opens afresh. */
-      show() { if (!isMini) { window.focus(); return; } const home = window.opener as Window | null; if (home && !home.closed) home.focus(); else window.open(location.pathname, '_blank'); },
+      show() { if (!isMini && !self) { window.focus(); return; } const home = window.opener as Window | null; if (home && !home.closed) home.focus(); else window.open(location.pathname, '_blank'); },
       onVisible: (cb) => listen(document, 'visibilitychange', () => cb(!document.hidden)),
       onFullscreen: (cb) => listen(document, 'fullscreenchange', () => cb(!!document.fullscreenElement)),
     },

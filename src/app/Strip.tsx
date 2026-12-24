@@ -1,6 +1,6 @@
-// The strip at the top: four words for the four things one can do here, and under the one that is on the rooms where one does it. Weather, search and settings on the right.
+// The strip at the top: four words for the four things one can do here, and under the one that is on the rooms where one does it. Weather, the desktop, search and settings on the right.
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { IconButton, cx } from '../ui/index.tsx';
+import { IconButton, cx, menuUnder } from '../ui/index.tsx';
 import { bridge } from '../bridge/index.ts';
 import { ROOMS } from '../rooms/index.ts';
 import { scene } from '../scene/state.ts';
@@ -11,6 +11,8 @@ import { NAMES, WORDS } from './places.ts';
 import { openFind } from '../find/open.ts';
 import { focus } from '../focus/clock.ts';
 import { Sign } from '../outside/index.tsx';
+import { out, toggleFloat } from '../float/state.ts';
+import { NAME, outside, pets } from '../mini/pets.ts';
 import { Thumb } from './Thumb.tsx';
 import { dock, hold } from './dock/body.ts';
 
@@ -30,9 +32,14 @@ export function Strip() {
       <i className="dk-tab" ref={hold('tab')} />
       <div className="m"><nav aria-label="做什么" ref={row} onPointerLeave={() => lie(at)} onBlur={() => lie(at)} onKeyDown={along}>{WORDS.map((w, i) => <button key={w.name} type="button" tabIndex={i === Math.max(0, at) ? 0 : -1} className={cx(at === i && 'on')} aria-current={at === i ? 'page' : undefined} onPointerEnter={() => lie(i)} onFocus={(e) => { if (e.currentTarget.matches(':focus-visible')) lie(i); }} onClick={() => word(i)}>{w.name}</button>)}</nav>
         {on && at >= 0 && WORDS[at].rooms.length > 1 && <Rooms key={at} at={view} rooms={WORDS[at].rooms} word={at} />}</div>
-      <div className="r"><Hour /><Sign /><IconButton icon="search" label="搜索" size={18} onClick={() => openFind()} /><IconButton icon="settings" label="设置" size={18} on={view === 'settings'} onClick={() => go('settings')} /></div>
+      <div className="r"><Hour /><Sign /><Desktop /><IconButton icon="search" label="搜索" size={18} onClick={() => openFind()} /><IconButton icon="settings" label="设置" size={18} on={view === 'settings'} onClick={() => go('settings')} /></div>
     </header>
   );
+}
+/** What can lie on the desktop while one works in other windows: the player, the words of the song, the animals. */
+function Desktop() {
+  const { player, words } = out.use(), animals = outside.use((o) => o.on);
+  return <IconButton icon="mini" label="放到桌面上" size={18} on={player || words || animals} onClick={(e) => menuUnder(e, [{ label: '播放器', checked: player, run: () => toggleFloat('player') }, { label: '歌词', checked: words, run: () => toggleFloat('words') }, { label: NAME[pets.get().who], checked: animals, run: () => bridge.window.mini(!animals) }])} />;
 }
 /** How late it is, while the clock on the desk counts something else. */
 function Hour() {

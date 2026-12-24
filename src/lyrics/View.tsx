@@ -7,7 +7,7 @@ import { bridge } from '../bridge/index.ts';
 import { toast } from '../lib/bus.ts';
 import { names } from '../lib/format.ts';
 import { levels, play, player, seek, useCurrent } from '../player/index.ts';
-import { fakeClock, isFake, onClock, running } from './clock.ts';
+import { fakeClock, goTo, isFake, onClock, running } from './clock.ts';
 import { columnAt, columns } from './page.ts';
 import { findLyrics, lyrics, reloadLyrics } from './state.ts';
 import { ANCHOR, Stage } from './stage.ts';
@@ -48,11 +48,11 @@ function Under({ status, failed }: { status: string; failed?: boolean }) {
 
 /** The voice begins a breath after the needle is down, so the first sound of the line is never cut. */
 const BREATH = .06;
-function Flow({ data, title, look, under, named }: { data: Lyrics; title: HTMLElement; look: string; under: number | null; named: (on: boolean) => void }) {
+export function Flow({ data, title, look, under = null, named }: { data: Lyrics; /** Stands over the first line. */ title?: HTMLElement; look: string; under?: number | null; named?: (on: boolean) => void }) {
   const host = useRef<HTMLDivElement>(null), stage = useRef<Stage>(null), /** The look the stage was last measured in. */ drawn = useRef(look);
   useLayoutEffect(() => {
     const s = new Stage(host.current!, data, {
-      pick(i) { const at = Math.max(0, data.lines[i].start - lyrics.get().offset - BREATH); if (isFake()) fakeClock(at, true); else { seek(at); if (!player.get().playing) play(); } }, named,
+      pick(i) { const at = Math.max(0, data.lines[i].start - lyrics.get().offset - BREATH); if (isFake()) fakeClock(at, true); else if (!goTo(at)) { seek(at); if (!player.get().playing) play(); } }, named,
       menu(e, i) { const l = data.lines[i]; openMenu(e, [{ label: '复制这一句', run: () => copy([l.text, l.translation].filter(Boolean).join('\n')) }, { label: '复制整首歌词', run: () => copy(data.lines.map((x) => x.text).join('\n')) }]); },
     }, title);
     stage.current = s; drawn.current = look; const off = bridge.window.onVisible((v) => s.show(v));
@@ -65,7 +65,7 @@ const copy = (text: string) => void navigator.clipboard.writeText(text).then(() 
 
 /** Words that nobody has timed: a booklet of columns, two of them open. It keeps pace with the song until a hand turns it. */
 const COLUMN = [15, 18], GUTTER = 2.4, ROW = 1.7; // in em: a column may be a little narrower, so that two are open in a small window as well
-function Plain({ data }: { data: Lyrics }) {
+export function Plain({ data }: { data: Lyrics }) {
   const ref = useRef<HTMLDivElement>(null), draft = useRef<HTMLDivElement>(null), [page, setPage] = useState<{ cols: [number, number][]; shown: number }>({ cols: [], shown: 2 }), [turned, turn] = useState<number | null>(null), wheel = useRef({ sum: 0, still: 0 });
   const rows = useMemo(() => [...data.lines.map((l) => ({ text: l.text, small: false })), ...(data.credits?.length ? [{ text: '', small: false }, ...data.credits.map((c) => ({ text: c.replace(/\s*[:：]\s*/, '　'), small: true }))] : [])], [data]);
   const last = Math.max(0, page.cols.length - page.shown), sung = player.use((s) => columnAt(s.time / s.duration, page.cols.length, page.shown)), at = Math.min(last, turned ?? sung);

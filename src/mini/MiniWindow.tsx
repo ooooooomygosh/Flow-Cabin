@@ -9,6 +9,7 @@ import { Cat } from './cat/cat.ts';
 import { PETS, type Pets } from './pets.ts';
 import { GROUND, ROOM, UNDER, fallTime, landing, leanOf, seat, shapeOf, type Shape } from './shape.ts';
 import { CHANNEL, brief, focusTime, lineAt, songTime, sung, type Command, type FromHost, type FromMini, type MiniFocus, type MiniState, type MiniWords } from './protocol.ts';
+import './mini.css';
 
 /** `seen`: the desktop keeps this window in memory while it is closed, so being hidden has to stop everything. */
 const mini = createStore<{ s: MiniState | null; w: MiniWords | null; alive: boolean; seen: boolean }>({ s: null, w: null, alive: true, seen: true });

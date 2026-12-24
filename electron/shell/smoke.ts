@@ -109,6 +109,21 @@ export async function runSmoke(o: SmokeOptions): Promise<void> {
       }, 15_000);
       return { drawn, after: Date.now() - t, size: m.getSize(), at: m.getPosition(), top: m.isAlwaysOnTop(), everywhere: m.isVisibleOnAllWorkspaces(), shown: m.isVisible(), shot: await shot(m, 'mini.png') };
     });
+    await check('the player on the desktop', async () => {
+      await c.executeJavaScript(`cabin.window.float('player', true)`); const m = (await until('the player', () => o.windows.float('player')))!, page = <T>(code: string) => m.webContents.executeJavaScript(code) as Promise<T>;
+      await until('its page', () => page(`cabin.window.self === 'player' && !!document.querySelector('.pl')`)); const small = m.getSize(); await wait(900); const shut = await shot(m, 'player.png');
+      await page('cabin.window.place({ x: 80, y: 60 }), true'); await until('it lies there', () => m.getPosition()[0] === 80); const [x0, y0] = m.getPosition(), hand = (type: 'mouseDown' | 'mouseMove' | 'mouseUp', x: number, y: number) => m.webContents.sendInputEvent({ type, x, y, globalX: x0 + x, globalY: y0 + y, button: 'left', clickCount: 1, ...(type === 'mouseMove' && { modifiers: ['leftbuttondown'] }) });
+      hand('mouseMove', 200, 120); hand('mouseDown', 200, 120); await wait(60); for (const d of [10, 25, 40]) { hand('mouseMove', 200 + d, 120 + d / 2); await wait(40); } hand('mouseUp', 240, 140); const drawn = await until('it goes with the hand', () => { const p = m.getPosition(); return p[0] === x0 + 40 && p[1] === y0 + 20 && p; }, 4000).catch(() => { throw new Error(`the hand moved it from ${x0},${y0} to ${m.getPosition()}`); });
+      await page(`cabin.window.place({ height: 700 }), cabin.window.pin(false), true`); const tall = await until('a longer one', () => m.getSize()[1] === 700 && m.getSize()); const pinned = m.isAlwaysOnTop(); await page('cabin.window.pin(true), true'); await until('it is on top', () => m.isAlwaysOnTop()); await wait(900); const open = await shot(m, 'player-tall.png');
+      await page('cabin.window.close(), true').catch(() => {}); await until('it is gone', () => !o.windows.float('player') && !o.windows.floatOpen('player'));
+      if (small.join() !== '400,400' || pinned) throw new Error(`${small} ${pinned}`); return { small, drawn, tall, shut, open };
+    });
+    await check('the words on the desktop', async () => {
+      await c.executeJavaScript(`cabin.window.float('words', true)`); const m = (await until('the words', () => o.windows.float('words')))!, page = <T>(code: string) => m.webContents.executeJavaScript(code) as Promise<T>;
+      await until('its page', () => page(`cabin.window.self === 'words' && !!document.querySelector('.dw')`)); await page('cabin.window.through(false), cabin.window.through(true), true'); await wait(900);
+      const img = await m.webContents.capturePage(undefined, { stayHidden: true }), px = img.toBitmap(); if (px[3] > 3) throw new Error(`the corner is not clear: ${px[3]}`); const top = m.isAlwaysOnTop(), everywhere = m.isVisibleOnAllWorkspaces(), size = m.getSize(), pic = await shot(m, 'words.png');
+      await c.executeJavaScript(`cabin.window.float('words', false)`); await until('they are gone', () => !o.windows.float('words')); return top && { size, everywhere, pic };
+    });
     await check('both windows share a channel', async () => {
       const m = o.windows.mini()!, p = m.webContents.executeJavaScript(`new Promise((ok) => { new BroadcastChannel('smoke').onmessage = (e) => ok(e.data); })`) as Promise<string>;
       await wait(100); await c.executeJavaScript(`new BroadcastChannel('smoke').postMessage('hello')`); return (await p) === 'hello';

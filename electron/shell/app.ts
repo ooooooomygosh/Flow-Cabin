@@ -1,4 +1,5 @@
 // Puts the desktop app together. Every part lives in its own file; this one only connects them.
+import { SMALLS, type Small } from '../../src/float/shape.ts';
 import { app, dialog, nativeImage, nativeTheme, net, Notification, powerMonitor, protocol, session, shell, type WebContents, type WebFrameMain } from 'electron';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -159,12 +160,12 @@ async function start(): Promise<void> {
   powerMonitor.on('suspend', () => { asleep = true; typeAlong(); }); powerMonitor.on('resume', () => { asleep = false; typeAlong(); });
 
   let tray: Tray | undefined;
-  const windows = createWindows({ session: ses, origin, state, hidden: smoke, closeToTray: () => setting('closeToTray', true), quitting: () => quitting, quit: () => app.quit(), miniChanged: () => tray?.refresh(), miniSeen: (v) => { petSeen = v; typeAlong(); }, emit: toPage, log });
+  const windows = createWindows({ session: ses, origin, state, hidden: smoke, closeToTray: () => setting('closeToTray', true), quitting: () => quitting, quit: () => app.quit(), miniChanged: () => tray?.refresh(), floatChanged: () => tray?.refresh(), miniSeen: (v) => { petSeen = v; typeAlong(); }, emit: toPage, log });
   page = () => windows.main()?.webContents; showMain = windows.showMain; app.on('activate', () => showMain());
 
   let now: NowPlaying | null = null; const awake = createAwake(), restful = () => awake(!smoke && setting('keepAwake', false) && !!now && (now.playing || !!now.focus));
   const command = (c: MediaCommand) => { if (c === 'show') showMain(); else if (c === 'mini') windows.showMini(!windows.miniOpen()); else toMain('command', c); };
-  tray = createTray({ hidden: smoke, command, showMain: () => showMain(), settings: () => { showMain(); page()?.sendInputEvent({ type: 'keyDown', keyCode: ',', modifiers: ['meta'] }); }, toggleMini: () => windows.showMini(!windows.miniOpen()), miniOpen: windows.miniOpen, quit: () => app.quit(), dataDir: data, main: windows.main });
+  tray = createTray({ hidden: smoke, command, showMain: () => showMain(), settings: () => { showMain(); page()?.sendInputEvent({ type: 'keyDown', keyCode: ',', modifiers: ['meta'] }); }, toggleMini: () => windows.showMini(!windows.miniOpen()), miniOpen: windows.miniOpen, toggleFloat: (k) => windows.showFloat(k, !windows.floatOpen(k)), floatOpen: windows.floatOpen, quit: () => app.quit(), dataDir: data, main: windows.main });
   docs.onSave((key) => { if (key === 'settings') restful(); else if (key === 'pets') typeAlong(); });
 
   const updater = createUpdater({ version: app.getVersion(), dir: path.join(data, 'updates'), packaged: app.isPackaged && !smoke, bundle: path.resolve(process.execPath, '..', '..', '..'), portable: Boolean(process.env.PORTABLE_EXECUTABLE_DIR), fetch: (url, init) => net.fetch(url, init), changed: (s) => toMain('update', s), openExternal, quit: () => app.quit(), log });
@@ -216,12 +217,14 @@ async function start(): Promise<void> {
     'music.resolve': async (_c: Caller, t: Track, q: 'standard' | 'high' | 'lossless') => music.api.resolve(await own(t), q),
 
     'window.mini': (_c: Caller, open: boolean) => windows.showMini(open === true),
-    'window.place': (c: Caller, p: { x?: unknown; y?: unknown; width?: unknown; height?: unknown }) => { if (c.mini) windows.placeMini(p); },
-    'window.through': (c: Caller, on: boolean) => { if (c.mini) windows.passMini(on === true); },
+    'window.float': (_c: Caller, k: unknown, open: boolean) => { if (SMALLS.includes(k as Small)) windows.showFloat(k as Small, open === true); },
+    'window.pin': (c: Caller, on: boolean) => { if (c.float) windows.pinFloat(c.float, on === true); },
+    'window.place': (c: Caller, p: { x?: unknown; y?: unknown; width?: unknown; height?: unknown }) => { if (c.mini) windows.placeMini(p); else if (c.float) windows.placeFloat(c.float, p); },
+    'window.through': (c: Caller, on: boolean) => { if (c.mini) windows.passMini(on === true); else if (c.float) windows.passFloat(c.float, on === true); },
     'window.fullscreen': (_c: Caller, on: boolean | null) => { const w = windows.main(); if (w && !smoke) w.setFullScreen(on ?? !w.isFullScreen()); },
-    'window.minimize': (c: Caller) => { if (!smoke && !c.mini) windows.main()?.minimize(); },
-    'window.maximize': (c: Caller) => { const w = windows.main(); if (w && !smoke && !c.mini) { if (w.isMaximized()) w.unmaximize(); else w.maximize(); } },
-    'window.close': (c: Caller) => { if (c.mini) windows.showMini(false); else if (!smoke) windows.main()?.close(); },
+    'window.minimize': (c: Caller) => { if (smoke || c.mini) return; if (c.float) { if (c.float === 'player') windows.float('player')?.minimize(); } else windows.main()?.minimize(); },
+    'window.maximize': (c: Caller) => { const w = windows.main(); if (w && !smoke && !c.mini && !c.float) { if (w.isMaximized()) w.unmaximize(); else w.maximize(); } },
+    'window.close': (c: Caller) => { if (c.mini) windows.showMini(false); else if (c.float) windows.showFloat(c.float, false); else if (!smoke) windows.main()?.close(); },
     'window.show': () => showMain(),
     'sky.now': (_c: Caller, p: { lat: number; lon: number }) => sky.now(p), 'sky.places': (_c: Caller, q: string) => sky.places(str(q)),
     'media.nowPlaying': (_c: Caller, n: NowPlaying | null) => { now = n && typeof n.title === 'string' ? n : null; tray?.update(now); restful(); },
@@ -231,7 +234,7 @@ async function start(): Promise<void> {
       if (!app.isPackaged || smoke || process.platform === 'linux') return false; // a development build would register bare Electron
       if (typeof on === 'boolean') app.setLoginItemSettings({ openAtLogin: on }); return app.getLoginItemSettings().openAtLogin;
     },
-    'app.ready': (c: Caller) => { if (c.mini) return; sayer.up(); if (settled) return; settled = true; void updater.ready(); setTimeout(() => library.scan(), smoke ? 0 : 1500); if (state.get().miniOpen) windows.showMini(true); },
+    'app.ready': (c: Caller) => { if (c.mini || c.float) return; sayer.up(); if (settled) return; settled = true; void updater.ready(); setTimeout(() => library.scan(), smoke ? 0 : 1500); if (state.get().miniOpen) windows.showMini(true); for (const k of SMALLS) if (state.get()[`${k}Open`]) windows.showFloat(k, true); },
     'app.showWritten': () => { if (!smoke) void shell.openPath(letterbox); }, 'app.showData': () => { if (!smoke) void shell.openPath(data); },
     'app.notify': (_c: Caller, title: string, body: string) => { if (smoke || !Notification.isSupported()) return; const n = new Notification({ title: str(title), body: str(body), silent: true }); n.on('click', () => showMain()); n.show(); }, // the page rings its own bell
     'update.state': () => updater.state(), 'update.check': () => updater.check(), 'update.install': () => updater.install(),
@@ -240,7 +243,7 @@ async function start(): Promise<void> {
 
   const trusted = (c: WebContents, frame: WebFrameMain | null): Caller | null => {
     const w = windows.all().find((x) => x.webContents === c);
-    return w && frame && !frame.parent && (frame.origin === origin || frame.url.startsWith(`${origin}/`)) ? { contents: c, mini: w === windows.mini() } : null;
+    return w && frame && !frame.parent && (frame.origin === origin || frame.url.startsWith(`${origin}/`)) ? { contents: c, mini: w === windows.mini(), float: SMALLS.find((k) => w === windows.float(k)) } : null;
   };
   serveIpc({ trusted, methods, saveSync: docs.saveSync, log });
 

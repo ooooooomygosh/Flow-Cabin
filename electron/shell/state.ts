@@ -6,6 +6,8 @@ import { writeWhole } from '../store/files.ts';
 
 export interface ShellState {
   main?: Rect; maximized?: boolean; mini?: Rect; miniOpen?: boolean;
+  /** The player and the words on the desktop (src/float). */
+  player?: Rect; playerOpen?: boolean; words?: Rect; wordsOpen?: boolean;
   /** The version that ran last, to notice an upgrade. */
   version?: string;
   /** Version 3 was read: its files, its page storage, which gets three tries, and what was written there. */
