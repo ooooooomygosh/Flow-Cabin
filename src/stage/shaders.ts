@@ -1,3 +1,5 @@
+import { BEYOND, SOAK, WASH } from './outside.ts';
+
 // All drawing happens in picture pixels. uView: scale and offset from the picture to clip space.
 const VIEW = /* glsl */ `uniform vec4 uView; vec4 place(vec2 p){ return vec4(p*uView.xy + uView.zw, 0., 1.); }`;
 const NOISE = /* glsl */ `
@@ -9,72 +11,88 @@ float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix
 /** The light of open flames on whatever stands around them: place, reach, and how bright they are just now. */
 const FIRE = /* glsl */ `uniform vec4 uFires[8]; uniform float uFireN; vec3 fires(vec2 p){ float g = 0.; for (int i = 0; i < 8; i++){ if (float(i) >= uFireN) break; vec2 d = (p - uFires[i].xy)/uFires[i].z; g += uFires[i].w*exp(-dot(d, d)*2.4); } return max(vec3(.2), 1. + g*vec3(1.1, 1., .84)); }`;
 
+/** The same three for what lies in files of its own (puppet/shader.ts). */
+export { VIEW as PLACE, NOISE as NIGHT, FIRE as FIRES };
+
 /** The room behind everything. Mask: red = window glass, green = small lights that may twinkle, blue = reach of open flames. */
 export const ROOM_VS = `layout(location=0) in vec2 g; uniform vec2 uSize; out vec2 uv; ${VIEW} void main(){ uv = g; gl_Position = place(g*uSize); }`;
-export const ROOM_FS = /* glsl */ `in vec2 uv; out vec4 o; uniform sampler2D tA, tB, tMask, tOffA, tOffB, tZone; uniform float uMix, uTime, uRain, uTown, uLamps, uHouse, uDark, uRooms[12], uWind, uSwayN, uSpin, uRpm; uniform vec2 uSize; uniform vec4 uSwayA[6], uSwayB[6], uDisc; ${NOISE} ${FIRE}
+export const ROOM_FS = /* glsl */ `in vec2 uv; out vec4 o; uniform sampler2D tA, tB, tMask, tOffA, tOffB, tZone, tSway; uniform float uMix, uTime, uRain, uTown, uLamps, uHouse, uDark, uRooms[12], uWind, uSwayN, uSpin, uRpm; uniform vec2 uSize; uniform vec4 uSwayA[6], uSwayB[6], uDisc; uniform sampler2D tAir; uniform float uOut, uPane, uSlant, uChart; ${NOISE} ${FIRE} ${WASH} ${BEYOND} ${SOAK}
 // branches and curtains: each bends about the point it grows from, and not at all at the edge of its ellipse
 vec2 bend(vec2 p, bool pane){ vec2 r = vec2(0.); for (int i = 0; i < 6; i++){ if (float(i) >= uSwayN) break; vec4 a = uSwayA[i], b = uSwayB[i]; if ((b.w < 0.) != pane) continue; b.w = abs(b.w); float e = 1.-smoothstep(.45, 1., length((p-a.xy)/a.zw)); if (e <= 0.) continue; float l = length(p-b.xy)/max(a.w*1.6, 1.), n = float(i)*2.7, t = uTime*b.w - l*.9 + n; float w = sin(t*1.13)*.6 + sin(t*.47+1.)*.5 + sin(t*2.9+p.y*.03)*.14*(1.+uWind*2.); r += vec2(w, -abs(w)*.18)*b.z*e*min(l, 1.4)*min(l, 1.)*(.75+uWind*.9); } return r; }
+// What sways is cut out of the painting (scripts/assets/sway.py) and bends alone, before the panes (x) and behind them (y, as freely as z allows). Where it has moved away
+// what stands behind it goes on, copied from beside it (lower half of the map). So whatever is built stands still
+vec2 q0, q1, q2; float a0 = 0., a1 = 0.;
+vec3 cut(vec2 k){ return texture(tSway, vec2(k.x, min(k.y*.5, .4997))).rgb; }
+vec2 behind(vec2 k, bool pane){ ivec2 s = textureSize(tSway, 0)/ivec2(1, 2), i = clamp(ivec2(k*vec2(s)), ivec2(0), s-1); vec2 a = texelFetch(tSway, i, 0).rg; if (pane ? a.x > 0. || a.y <= 0. : a.x <= 0.) return k; return k + (texelFetch(tSway, i+ivec2(0, s.y), 0).rg*255.-128.)/uSize; }
+float here(vec2 d){ return 1.-smoothstep(0., .5, length(d)); } // hardly moved: the painting as it is
+void sway(){ vec2 d = bend(uv*uSize, false); float a = cut(uv).x; q0 = uv - d/uSize; a0 = cut(q0).x; if (a > 0.) a0 = max(a0, here(d));
+  q1 = behind(uv, false); vec3 b = cut(q1); d = bend(q1*uSize, true)*b.z; q2 = behind(q1, true); q1 -= d/uSize; a1 = cut(q1).y; if (b.y > 0.) a1 = max(a1, here(d)); }
+vec3 seen(sampler2D t){ vec3 c = texture(t, q2).rgb; if (a1 > 0.) c = mix(c, texture(t, q1).rgb, a1); return a0 > 0. ? mix(c, texture(t, q0).rgb, a0) : c; }
+// nothing but glass here. A drop ends with its pane, and what stands beside the pane is not seen in it: else the bars would look nibbled
+float clear(vec2 q){ return smoothstep(.75, .97, uChart > .5 ? texture(tAir, q).b : texture(tMask, q).r); }
 // drops that sit on the pane and drops that run down it; returns a bend of the view and a little light
-vec3 drops(vec2 p){ vec3 r = vec3(0);
-  for (int k = 0; k < 2; k++){ float s = k == 0 ? 11. : 19.; vec2 q = p/s, i = floor(q), f = fract(q)-.5; float n = h2(i + float(k)*17.); vec2 c = (vec2(h1(n*51.), h1(n*77.))-.5)*.55; float life = fract(uTime*.045*(.6+n) + n*9.), a = step(1.-uRain*.55, n)*smoothstep(0., .08, life)*(1.-smoothstep(.72, 1., life)), R = .13+.17*h1(n*13.); vec2 d = f-c; float l = length(d*vec2(1., .86)); float m = a*smoothstep(R, R*.45, l); r += vec3(d*m*1.6, m*(smoothstep(.0, -.22, d.y)*.5)); }
-  float col = floor(p.x/46.), n = h1(col*3.7+2.); if (n < uRain*.8){ float sp = 60.+110.*n, y = mod(uTime*sp + n*900., 900.+n*700.)-60.; float x = (col+.5)*46. + sin(p.y*.035+n*40.)*7. + sin(p.y*.11+n*9.)*2.5; vec2 d = vec2(p.x-x, p.y-y); float head = smoothstep(6.5, 3., length(d*vec2(1., .7))), tail = smoothstep(3.2, 1., abs(d.x))*step(d.y, 0.)*smoothstep(-150., 0., d.y)*.55; r += vec3(d*head*.09 + vec2(d.x*tail*.06, 0.), head*.16+tail*.05); }
+vec3 drops(vec2 p){ vec3 r = vec3(0); p.x -= p.y*uSlant*.5;
+  for (int k = 0; k < 2; k++){ float s = k == 0 ? 11. : 19.; vec2 q = p/s, i = floor(q), f = fract(q)-.5; float n = h2(i + float(k)*17.); vec2 c = (vec2(h1(n*51.), h1(n*77.))-.5)*.55; float life = fract(uTime*.045*(.6+n) + n*9.), a = step(1.-uRain*.38, n)*smoothstep(0., .08, life)*(1.-smoothstep(.72, 1., life)), R = .09+.24*pow(h1(n*13.), 2.); vec2 d = (f-c)*vec2(1.+.3*(h1(n*5.)-.5), .86); float l = length(d)/R, m = a*smoothstep(1., .6, l); r += vec3(d*m*2.2, m*(smoothstep(.2, 1., d.y/R*(.6+l))*.34 - smoothstep(.1, -.9, d.y/R)*.17)); }
+  // the ones that run stop now and then, gather and go on; the view stands on its head in them, dark above and bright at the lower rim
+  for (int k = 0; k < 2; k++){ float w = k == 0 ? 46. : 71., col = floor(p.x/w), n = h1(col*3.7+2.+float(k)*31.); if (n > uRain*(k == 0 ? .8 : .95)) continue; float sp = 46.+90.*n, run = uTime*sp + sin(uTime*.9+n*30.)*sp*.7 + n*900., L = 900.+n*700., y = mod(run, L)-60.; float x = (col+.5)*w + sin(p.y*.035+n*40.)*7. + sin(p.y*.11+n*9.)*2.5, R = 4.2+3.4*h1(n*19.); vec2 d = vec2(p.x-x, p.y-y); vec2 e = d/vec2(R, R*1.35); e.x *= 1.+.35*smoothstep(0., -1., e.y); float l = length(e), head = smoothstep(1., .72, l), tail = smoothstep(R*.55, R*.2, abs(d.x))*step(d.y, 0.)*smoothstep(-190., 0., d.y); r += vec3(e*head*(1.-.5*l)*1.5 + vec2(d.x*tail*.10, 0.), head*(smoothstep(-.1, .95, e.y)*.42 - smoothstep(.1, -.95, e.y)*.20) + tail*.035); }
   return r; }
-// what a house is painted with around one of its windows: the colours near by, those without lamplight in them first
-vec3 wall(vec2 q){ vec4 r = vec4(0.); for (int i = 0; i < 14; i++){ float a = float(i)*2.39996, l = 5.+1.1*float(i); vec3 k = texture(tB, q+vec2(cos(a), sin(a))*l/uSize).rgb; float w = .004+pow(1.-smoothstep(-.02, .16, k.r-k.b), 2.); r += vec4(k, 1.)*w; } return r.rgb/r.w; }
-void main(){ vec3 m = texture(tMask, uv).rgb; vec2 p = uv*uSize, q = uv; float wet = 0.; if (uSwayN > .5){ q -= bend(p, false)/uSize; if (m.r > .5){ vec2 k = q - bend(p, true)/uSize; if (texture(tMask, k).r > .6) q = k; } }
-  if (uRain > .001 && m.r > .02){ vec3 d = drops(p); q -= d.xy*m.r*uRain*22./uSize*(.4+uRain*.6); wet = d.z*m.r*uRain; }
-  vec3 c = mix(texture(tA, q).rgb, texture(tB, q).rgb, uMix);
-  if (uHouse > .5){ int z = int(texture(tZone, uv).r*255./20.+.5); float on = uRooms[z]; vec3 d = mix(texture(tOffA, uv).rgb, texture(tOffB, uv).rgb, uMix); c = mix(d, c, on); }
+// what a house is painted with around one of its windows: the light colours near by without lamplight in them. The dark ones are trees, roofs and shutters
+vec3 wall(vec2 q){ vec4 r = vec4(0.); for (int i = 0; i < 14; i++){ float a = float(i)*2.39996, l = 5.+1.1*float(i); vec3 k = texture(tB, q+vec2(cos(a), sin(a))*l/uSize).rgb; float w = (.0004+pow(1.-smoothstep(-.02, .14, k.r-k.b), 2.))*pow(dot(k, vec3(.3, .59, .11))+.02, 3.); r += vec4(k, 1.)*w; } return r.rgb/r.w; }
+void main(){ vec2 p = uv*uSize; float wet = 0.; q0 = q1 = q2 = uv; if (uSwayN > .5) sway(); vec3 m = seen(tMask);
+  if (uRain > .001 && uPane > .5 && m.r > .02){ float g = clear(uv)*(1.-a0); if (g > 0.){ vec3 d = drops(p)*g; vec2 k = d.xy*uRain*22./uSize*(.4+uRain*.6); k *= clear(uv-k*1.5); q0 -= k; q1 -= k; q2 -= k; wet = d.z*uRain; } }
+  vec3 ca = seen(tA), cb = seen(tB), s = seen(tAir); float glass = uChart > .5 ? smoothstep(.2, .8, s.b) : m.r; vec3 c = mix(mix(ca, cb, uMix), mix(ca, cb, uOut), glass); float keep = 0., bare = 1.;
+  if (uHouse > .5){ int z = int(texture(tZone, uv).r*255./20.+.5); float on = uRooms[z]; c = mix(mix(seen(tOffA), seen(tOffB), uMix), c, on); if (z > 0) bare = .3; }
   // windows across the valley: each keeps its own hours
   float id = texelFetch(tMask, ivec2(uv*vec2(textureSize(tMask, 0))), 0).g; // the number itself, never a blend of two
-  if (id > .16){ float n = (id-.2)/.8, on = smoothstep(.0, .06, n - uTown), y = smoothstep(.02, .24, c.r-c.b); vec3 lit = c*(.95+.05*sin(uTime*(.6+n*2.)+n*40.)); if (on < 1. && uLamps > 0.){ vec3 w = wall(q), dead = mix(w, w*vec3(.44,.50,.66), smoothstep(.12, .42, c.r-c.b)); lit = mix(dead, lit, on); y = mix(smoothstep(.0, .10, c.r-c.b), y, on); } c = mix(c, lit, y*uLamps); }
+  if (id > .16){ float n = (id-.2)/.8, on = smoothstep(.0, .06, n - uTown), y = smoothstep(.02, .24, c.r-c.b); vec3 lit = c*(.95+.05*sin(uTime*(.6+n*2.)+n*40.)); if (on < 1. && uLamps > 0.){ vec3 w = wall(uv), dead = w*mix(vec3(1.), vec3(.56, .60, .70), smoothstep(.34, .52, c.r-c.b)); /* only the panes are darker than the wall, not the shine around them */ lit = mix(dead, lit, on); y = mix(smoothstep(.03, .13, c.r-c.b), y, on); } y *= glass; c = mix(c, lit, y*uLamps); keep = y*uLamps*on; }
   // the record: its gloss trembles as it turns, and what is not quite even in it comes round
   if (uDisc.z > 0.){ vec2 e = (p-uDisc.xy)/uDisc.zw; float r = length(e); if (r < 1. && r > .36){ float s = sin(uSpin), k = cos(uSpin); vec2 z = vec2(k*e.x+s*e.y, -s*e.x+k*e.y); float edge = smoothstep(1., .96, r)*smoothstep(.36, .40, r), b = z.x/r; c *= 1. + edge*uRpm*((vn(z*5.+3.)-.5)*.75 + b*.10); c += edge*uRpm*vec3(1., .92, .80)*(.055*pow(max(0., b), 26.) + .035*pow(max(0., -b), 40.)); } }
-  c *= mix(fires(p), vec3(1.), m.r*.85); c = mix(c, dark(c), uDark*(1.-m.r)); c += wet*vec3(.62,.74,.95);
+  c *= mix(fires(p), vec3(1.), m.r*.85); c = mix(c, dark(c), uDark*(1.-m.r));
+  // the weather: over there it is laid on in the colours of the sky, here only its light arrives
+  vec3 here = mix(c, washed(c, 1.), bare*(1.-lamp(c)*.8)); if (uPane < .5 && uRain > .01 && bare > .5) here = soaked(here, p, uRain); if (uWeather > .5 && glass > .01) c = beyond(c, p, s.r, s.g, keep); c = mix(here, c, glass); c += wet*uTone[1].rgb;
   o = vec4(c, 1.); }`;
 
-/** A painted figure on a soft grid. Map, upper half: turn, sway, delay. Lower half: breath, hand, reach of the ears or tail. */
+/** A painted figure on a soft grid. Map, upper half: sway and its delay. Lower half: breath, hand, reach of the ears or tail. */
 export const DOLL_VS = /* glsl */ `layout(location=0) in vec2 g; out vec2 uv; out vec2 pic; ${VIEW}
-uniform vec4 uBox; uniform vec2 uPivot, uShift, uHand, uTwitch, uLean; uniform float uTurn, uBreath, uTime, uSway, uLag, uGust; uniform sampler2D tMap;
+uniform vec4 uBox, uEarA, uEarB, uNod; uniform vec2 uPivot, uHand, uEarR; uniform float uBreath, uTime, uSway, uGust; uniform sampler2D tMap;
+float near(vec2 a, vec2 c, float r){ float d = 1.-min(1., length(a-c)/max(r, .01)); return d*d*(3.-2.*d); }
 void main(){ uv = g; vec2 p = uBox.xy + g*uBox.zw; pic = p;
   vec2 m0 = g*vec2(1., .5); vec3 a = texture(tMap, vec2(m0.x, clamp(m0.y, .004, .496))).rgb, b = texture(tMap, vec2(m0.x, clamp(m0.y+.5, .504, .996))).rgb;
-  float w = a.r*uTurn, s = sin(w), c = cos(w); vec2 d = p - uPivot; d = vec2(c*d.x - s*d.y, s*d.x + c*d.y); p = uPivot + d + uShift*a.r;
   float t = uTime - a.b*1.35; float wave = sin(t*.797)*.55 + sin(t*1.31+1.7)*.3 + sin(t*.43+.6)*.35; // 7.9 s, 4.8 s and 14.6 s never line up
-  float k = a.g*a.g*.55 + a.g*.45; p += vec2(wave*uSway*(1.+uGust) - uLag*k + uGust*3.*sin(t*2.3+p.y*.02), -abs(wave)*uSway*.10)*k;
-  p += vec2((p.x-uPivot.x)*.0045, -1.)*b.r*uBreath; p += uLean*b.r; p += uHand*b.g; p += uTwitch*b.b; gl_Position = place(p); }`;
-export const DOLL_FS = /* glsl */ `in vec2 uv; in vec2 pic; out vec4 o; uniform sampler2D tA, tB, tHalfA, tHalfB, tShutA, tShutB, tMask; uniform float uMix, uHalf, uShut, uAlpha, uDark; uniform vec4 uFace; uniform vec2 uSize; ${NOISE} ${FIRE}
+  float k = a.g*a.g*.55 + a.g*.45; p += vec2(wave*uSway*(1.+uGust) + uGust*3.*sin(t*2.3+p.y*.02), -abs(wave)*uSway*.10)*k;
+  p += vec2((p.x-uPivot.x)*.0045, -1.)*b.r*uBreath; p += uHand*b.g; p += uEarA.zw*near(pic, uEarA.xy, uEarR.x) + uEarB.zw*near(pic, uEarB.xy, uEarR.y); p.y -= uNod.w*near(pic, uNod.xy, uNod.z); gl_Position = place(p); }`;
+export const DOLL_FS = /* glsl */ `in vec2 uv; in vec2 pic; out vec4 o; uniform sampler2D tA, tB, tHalfA, tHalfB, tShutA, tShutB, tMask, tBackA, tBackB; uniform float uMix, uHalf, uShut, uAlpha, uDark; uniform vec4 uFace; uniform vec2 uSize; ${NOISE} ${FIRE} ${WASH}
 void main(){ vec4 c = mix(texture(tA, uv), texture(tB, uv), uMix);
   if (uHalf + uShut > .001){ vec2 f = (pic - uFace.xy)/uFace.zw; if (f.x > 0. && f.y > 0. && f.x < 1. && f.y < 1.){ vec4 h = mix(texture(tHalfA, f), texture(tHalfB, f), uMix)*uHalf, s = mix(texture(tShutA, f), texture(tShutB, f), uMix)*uShut; c = c*(1.-h.a) + h*c.a; c = c*(1.-s.a) + s*c.a; } }
-  c.rgb *= fires(pic); if (uDark > 0.) c.rgb = mix(c.rgb, dark(c.rgb/max(c.a, .001))*c.a, uDark); o = c*uAlpha; }`;
+  c.rgb *= fires(pic);
+  // the lamp goes out: she darkens, the sky does not, nor what is left of it between her strands of hair
+  if (uDark > 0. && c.a > .001){ vec2 q = pic/uSize; vec3 k = c.rgb/c.a, s = mix(texture(tBackA, q).rgb, texture(tBackB, q).rgb, uMix); float blue = s.b-s.r, sky = blue < .04 ? 0. : /* hair is brown: how blue a point is says how much sky is in it */ texture(tMask, q).r*smoothstep(.12, .75, (k.b-k.r)/blue)*(1.-smoothstep(.22, .40, length(k-s))); c.rgb = mix(c.rgb, dark(k)*c.a, uDark*(1.-sky)); }
+  c.rgb = washed(c.rgb, c.a); o = c*uAlpha; }`;
 
 /** Something of the user's on a painted surface: a cover, a label, digits, writing. */
 export const SPOT_VS = /* glsl */ `layout(location=0) in vec2 g; uniform vec4 uBox; out vec2 pic; ${VIEW} void main(){ pic = uBox.xy + g*uBox.zw; gl_Position = place(pic); }`;
-export const SPOT_FS = /* glsl */ `in vec2 pic; out vec4 o; uniform mat3 uInv; uniform sampler2D tPic, tA, tB, tHold, tFilm; uniform vec4 uFilm; uniform vec3 uBlank; uniform vec2 uSize; uniform float uBehind, uMix, uShade, uAlpha, uSpin, uRound, uHeld, uGlow, uDark; ${NOISE}
+export const SPOT_FS = /* glsl */ `in vec2 pic; out vec4 o; uniform mat3 uInv; uniform sampler2D tPic, tA, tB, tHold; uniform vec3 uBlank; uniform vec2 uSize; uniform float uMix, uShade, uAlpha, uSpin, uRound, uHeld, uSheen, uGlow, uDark, uFar; ${NOISE} ${WASH} ${BEYOND}
 void main(){ vec3 h = uInv*vec3(pic, 1.); vec2 q = h.xy/h.z; vec2 e = fwidth(q)*.75; float a;
-  if (uRound > .5){ vec2 d = (q-.5)*2.; float r = length(d); a = smoothstep(1., 1.-e.x*3., r); float s = sin(uSpin), c = cos(uSpin); q = vec2(c*d.x+s*d.y, -s*d.x+c*d.y)*.5+.5; }
+  if (uRound > .5){ vec2 d = (q-.5)*2.; float r = length(d); a = smoothstep(1., 1.-1.6*fwidth(r), r); float s = sin(uSpin), c = cos(uSpin); q = vec2(c*d.x+s*d.y, -s*d.x+c*d.y)*.5+.5; }
   else { vec2 k = smoothstep(vec2(0.)-e, e, q)*smoothstep(vec2(0.)-e, e, 1.-q); a = k.x*k.y; }
   if (a < .003) discard; vec4 c = texture(tPic, clamp(q, 0., 1.));
   vec3 under = mix(texture(tA, pic/uSize).rgb, texture(tB, pic/uSize).rgb, uMix), sh = clamp(under/uBlank, 0., 1.25); c.rgb *= mix(vec3(1.), sh, uShade); c.rgb += c.rgb*uGlow;
-  c.rgb = mix(c.rgb, dark(c.rgb), uDark); if (uHeld > .5) a *= texture(tHold, pic/uSize).r; if (uBehind > .5){ vec2 f = (pic-uFilm.xy)/uFilm.zw; a *= 1.-texture(tFilm, vec2(.5+clamp(f.x, .002, .998)*.5, (2.+clamp(f.y, .002, .998))/3.)).r; } o = c*a*uAlpha; }`;
+  c.rgb = mix(c.rgb, dark(c.rgb), uDark);
+  // held in her hands. Red: what the fingers leave free, green: the shadow they cast, blue: a sheen on the paper
+  if (uHeld > .5){ vec3 k = texture(tHold, pic/uSize).rgb; a *= k.r; c.rgb *= pow(vec3(k.g), vec3(.9, 1.02, 1.1)); c.rgb += (vec3(1., .94, .84) - c.rgb*.8)*k.b*uSheen; }
+  if (uFar <= 0.) c.rgb = washed(c.rgb, c.a); else if (uWeather > .5 && c.a > .01) c.rgb = beyond(c.rgb/c.a, pic, 0., uFar, uGlow > 0. ? 1. : 0.)*c.a; o = c*a*uAlpha; }`;
 
 /** A plain painted piece: a thing on a shelf, a strip of land, a loop of fire, a level in a jug. */
 export const PIECE_VS = /* glsl */ `layout(location=0) in vec2 g; uniform vec4 uBox; uniform vec2 uPivot, uMove; uniform float uTurn, uGrow; out vec2 uv; out vec2 pic; ${VIEW} void main(){ uv = g; vec2 d = (uBox.xy + g*uBox.zw - uPivot)*uGrow; float s = sin(uTurn), c = cos(uTurn); pic = uPivot + vec2(c*d.x-s*d.y, s*d.x+c*d.y) + uMove; gl_Position = place(pic); }`;
-export const PIECE_FS = /* glsl */ `in vec2 uv; in vec2 pic; out vec4 o; uniform sampler2D tA, tB, tMask; uniform float uMix, uAlpha, uGlass, uBlur, uTime, uDark; uniform vec2 uSize, uScroll; uniform vec3 uGain, uSoft; uniform vec4 uLevel, uCellA, uCellB; ${NOISE} ${FIRE}
+export const PIECE_FS = /* glsl */ `in vec2 uv; in vec2 pic; out vec4 o; uniform sampler2D tA, tB, tMask; uniform float uMix, uAlpha, uGlass, uBlur, uTime, uDark; uniform vec2 uSize, uScroll; uniform vec3 uGain, uSoft; uniform vec4 uLevel, uCellA, uCellB; uniform vec4 uLay; ${NOISE} ${FIRE} ${WASH} ${BEYOND}
 vec4 at(vec2 q){ return mix(texture(tA, uCellA.xy + q*uCellA.zw), texture(tB, uCellB.xy + q*uCellB.zw), uMix); }
 void main(){ vec2 q = uv; q.x = uScroll.x > 0. ? uv.x*uScroll.x + uScroll.y : uv.x; vec4 c;
   if (uBlur > 0.){ c = vec4(0.); for (int i = 0; i < 9; i++) c += at(q + vec2((float(i)-4.)*uBlur/4., 0.)); c /= 9.; } else c = at(q);
   // a calm surface: an ellipse seen from slightly above
   if (uLevel.w > 0.){ float x = (pic.x-uLevel.x)/uLevel.y, e = sqrt(max(0., 1.-x*x))*uLevel.w, y = uLevel.z + sin(uTime*1.7+x*3.)*.35; float body = smoothstep(-.8, .8, pic.y-(y-e)), top = body*smoothstep(.8, -.8, pic.y-(y+e)); c.rgb = mix(c.rgb, c.rgb*1.35+vec3(.10,.045,.015)*c.a, top*.8); float rim = 1.-smoothstep(.5, 1.7, abs(pic.y-(y+e))); c.rgb += rim*vec3(.22,.12,.05)*c.a*step(abs(x), 1.); c *= body; }
   if (uSoft.z > 0.){ vec2 e = smoothstep(vec2(0.), uSoft.xy, uv)*smoothstep(vec2(0.), uSoft.xy, 1.-uv); c = vec4(c.rgb, 1.)*e.x*e.y; }
-  if (uGlass > 0.) c *= texture(tMask, pic/uSize).r; else { if (uSoft.z <= 0.) c.rgb *= fires(pic); } if (uGlass <= 0. && uDark > 0.) c.rgb = mix(c.rgb, dark(c.rgb/max(c.a, .001))*c.a, uDark);
+  if (uGlass > 0.){ if (uWeather > .5 && c.a > .01) c.rgb = beyond(c.rgb/c.a, pic, uLay.x, uLay.x > .5 ? clamp((pic.y-uLay.z)/uLay.w, 0., 1.) : uLay.y, 0.)*c.a; c *= texture(tMask, pic/uSize).r; } else { if (uSoft.z <= 0.) c.rgb *= fires(pic); } if (uGlass <= 0. && uDark > 0.) c.rgb = mix(c.rgb, dark(c.rgb/max(c.a, .001))*c.a, uDark); if (uGlass <= 0. && uSoft.z <= 0.) c.rgb = washed(c.rgb, c.a);
   o = vec4(c.rgb*uGain, c.a)*uAlpha; }`;
-
-/** A drawn action: the packed film holds the picture above and, half as large below it, where the figure is. Glass stays with the room. */
-export const CLIP_VS = /* glsl */ `layout(location=0) in vec2 g; uniform vec4 uBox; out vec2 uv; out vec2 pic; ${VIEW} void main(){ uv = g; pic = uBox.xy + g*uBox.zw; gl_Position = place(pic); }`;
-export const CLIP_FS = /* glsl */ `in vec2 uv; in vec2 pic; out vec4 o; uniform sampler2D tFilm, tNext, tMask; uniform float uAlpha, uBlend; uniform vec2 uSize, uEdge; ${FIRE}
-vec4 at(sampler2D t){ vec3 c = texture(t, vec2(uv.x, min(uv.y, .9985)*2./3.)).rgb; float m = texture(t, vec2(uv.x*.5, (2.+clamp(uv.y, .002, .998))/3.)).r; return vec4(c, m); }
-void main(){ vec4 c = mix(at(tFilm), at(tNext), uBlend); vec3 k = texture(tMask, pic/uSize).rgb; vec2 e = smoothstep(vec2(0.), uEdge, uv)*smoothstep(vec2(0.), uEdge, 1.-uv); e = max(e, step(uSize - 2., pic)*step(.5, uv)); e.y = max(e.y, step(pic.y, 2.));
-  float a = e.x*e.y*mix(1., smoothstep(.08, .9, c.a), k.r); c.rgb *= mix(fires(pic), vec3(1.), k.r*(1.-c.a)); o = vec4(c.rgb*a, a)*uAlpha; }`;
 
 /** Everything that floats. No state: each piece knows its own way from its number and the time. */
 export const AIR_VS = /* glsl */ `layout(location=0) in vec2 g; ${VIEW} ${NOISE} uniform float uTime, uKind, uWind, uPower, uNear; uniform vec4 uArea, uFree; uniform vec2 uSize; out vec2 q; out vec4 k; out vec2 pic;
@@ -100,6 +118,9 @@ void main(){ float e = uK*uK*(3.-2.*uK);
     vec2 s = smoothstep(vec2(-.06), vec2(.03), r)*smoothstep(vec2(-.06), vec2(.03), 1.-r); float a = s.x*s.y*smoothstep(.30, .82, t); o = vec4(mix(H*(1.-.35*t), R, a), 1.); return; }
   vec2 a = (uv-.5)*(1.-.035*e)+.5 + vec2(uDir*.018*e, 0.), b = (uv-.5)*(1.-.035*(1.-e))+.5 - vec2(uDir*.018*(1.-e), 0.); vec3 A = texture(tFrom, a).rgb, B = texture(tTo, b).rgb; float l = dot(B, vec3(.3,.59,.11)), k = smoothstep(0., 1., clamp(e*1.45 - (1.-l)*.45, 0., 1.)); o = vec4(mix(A, B, k), 1.); }`;
 
+/** The same room in another season: slowly, here a little earlier and there a little later. */
+export const MELT_FS = /* glsl */ `in vec2 uv; out vec4 o; uniform sampler2D tFrom, tTo; uniform float uK; ${NOISE} void main(){ float n = vn(uv*vec2(7., 4.))*.7 + vn(uv*vec2(23., 13.))*.3, k = smoothstep(0., 1., clamp(uK*1.6 - n*.6, 0., 1.)); o = vec4(mix(texture(tFrom, uv).rgb, texture(tTo, uv).rgb, k), 1.); }`;
+
 /** The upper and the lower end of the window (uSide 1 and -1), seen from the edge inwards. Where the painting ends before the window does, its last rows are drawn out to the edge, a little more with
  *  every row and without a seam (uGap: how far, uDeep: from where on, and to the right of uRight from elsewhere). And above evening falls while the names stand there: what is dark stays as it is, what is bright calms down, every point by
  *  itself, so that nothing shows around the letters. */
@@ -107,5 +128,5 @@ export const ENDS_VS = `layout(location=0) in vec2 g; uniform float uWin, uBand,
 export const ENDS_FS = /* glsl */ `in vec2 p; out vec4 o; uniform sampler2D tBand; uniform float uBand, uSide, uGap, uDeep, uDusk, uHigh, uTime; uniform vec3 uRight;
 float h2(vec2 q){ q = fract(q*vec2(123.34, 456.21)); q += dot(q, q + 45.32); return fract(q.x*q.y); }
 void main(){ float deep = mix(uDeep, uRight.z, smoothstep(uRight.x, uRight.y, p.x)), s = max(0., deep-p.y)/max(deep, 1.), y = p.y + (s > 0. ? uGap*pow(s, clamp(.6*deep/uGap, 1., 2.)) : 0.); vec3 c = texture(tBand, vec2(p.x, .5+uSide*(.5-y/uBand))).rgb;
-  if (uDusk > 0.){ float a = uDusk*max(0., exp(-pow(max(0., p.y-20.)/uHigh, 1.7)) - .02)/.98, l = dot(c, vec3(.3, .59, .11)); c = mix(vec3(l), c, 1.+.28*a)*pow(.96/(1.+pow(l/.75, 1.3)), a) + (h2(gl_FragCoord.xy*.37+fract(uTime)) - .5)*a/200.; }
+  if (uDusk > 0.){ float a = uDusk*max(0., exp(-pow(max(0., p.y-46.)/uHigh, 1.7)) - .02)/.98, l = dot(c, vec3(.3, .59, .11)); c = mix(vec3(l), c, 1.+.28*a)*pow(.96/(1.+pow(l/.75, 1.3)), a) + (h2(gl_FragCoord.xy*.37+fract(uTime)) - .5)*a/200.; }
   o = vec4(c, 1.); }`;

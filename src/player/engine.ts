@@ -32,7 +32,7 @@ export interface Engine {
   /** Loudness correction of a deck, sounding or not. */
   gain(c: Cue, v: number): void;
   volume(v: number): void;
-  /** The sleep timer's own fader. */
+  /** A fader of its own for falling asleep and for a song that comes up slowly. It may be set before anything sounds. */
   dim(to: number, seconds: number): void;
   vinyl(amount: number): void;
   levels(): Levels;
@@ -83,13 +83,13 @@ const until = (t: EventTarget, names: string[], ms: number, signal?: AbortSignal
 export function createEngine(clock: Clock): Engine {
   // Built on first use: opening the app must not wake the sound card.
   let made: { ctx: AudioContext; decks: Deck[]; bus: GainNode; master: Fader; sleep: Fader; vinyl: Vinyl; analyser: AnalyserNode; pulse: Pulse; wave: Float32Array<ArrayBuffer>; bins: Float32Array<ArrayBuffer> } | null = null;
-  let live: Deck | null = null, serial = 0, turn = 0, vol = 1, worn = 0, stopTimer: (() => void) | null = null, crossUntil = 0, joining: Deck | null = null;
+  let live: Deck | null = null, serial = 0, turn = 0, vol = 1, worn = 0, stopTimer: (() => void) | null = null, low = 1, crossUntil = 0, joining: Deck | null = null;
   const rest: Levels = { rms: 0, low: 0, mid: 0, high: 0, beat: 0 };
   const wait = (ms: number) => new Promise<void>((r) => clock.after(ms, r));
 
   function studio() {
     if (made) return made;
-    const ctx = audio(), bus = new GainNode(ctx), sleep = new Fader(ctx, 1), master = new Fader(ctx, vol), analyser = new AnalyserNode(ctx, { fftSize: 2048, smoothingTimeConstant: 0 }), vinyl = createVinyl(ctx);
+    const ctx = audio(), bus = new GainNode(ctx), sleep = new Fader(ctx, low), master = new Fader(ctx, vol), analyser = new AnalyserNode(ctx, { fftSize: 2048, smoothingTimeConstant: 0 }), vinyl = createVinyl(ctx);
     bus.connect(vinyl.input); vinyl.output.connect(sleep.node).connect(master.node).connect(output());
     // Listens in front of the volume knob: a quiet evening still moves the room.
     vinyl.output.connect(analyser);
@@ -251,7 +251,7 @@ export function createEngine(clock: Clock): Engine {
     },
     gain(c, v) { deckOf(c)?.trim.to(v, 0.2); },
     volume(v) { vol = v; made?.master.to(v, 0.05); },
-    dim(to, seconds) { made?.sleep.to(to, seconds); },
+    dim(to, seconds) { low = to; made?.sleep.to(to, seconds); },
     vinyl(v) { worn = v; made?.vinyl.set(v); },
     levels: (() => {
       let last = 0;

@@ -8,11 +8,10 @@ const DAYS = [it('背单词', { doneAt: NOW - 1 }), it('写论文', { want: 4, d
 const names = (items: Item[]) => items.map((i) => i.title);
 
 test('an empty line stands for what comes next', () => assert.equal(meant(DAYS, '  ', NOW)?.title, '写论文'));
-test('words that are on the sheet today mean that thing', () => { assert.equal(meant(DAYS, ' 买豆子 ', NOW)?.title, '买豆子'); assert.equal(meant(DAYS, '背单词', NOW), null, 'done'); assert.equal(meant(DAYS, '取快递', NOW), null, 'tomorrow'); assert.equal(meant(DAYS, '写周报', NOW), null); });
-test('what was just put down comes after anything else that can be done now', () => {
-  assert.equal(nextOf(DAYS, NOW, '写论文')?.title, '买豆子'); assert.equal(meant(DAYS, '', NOW, '写论文')?.title, '买豆子');
-  assert.equal(nextOf([it('写论文'), it('读书', { time: '21:00' })], NOW, '写论文')?.title, '写论文', 'an hour far off is no reason to stop'); assert.equal(nextOf([it('写论文')], NOW, '写论文')?.title, '写论文');
-  assert.equal(nextOf([it('写论文', { time: '09:00' }), it('读信', { time: '09:30' })], NOW, '写论文')?.title, '读信');
+test('words that are on the sheet today mean that thing', () => { assert.equal(meant(DAYS, ' 买豆子 ', NOW)?.title, '买豆子'); assert.equal(meant([it('读 PPT')], '读  ppt', NOW)?.title, '读 PPT', 'however it was typed'); assert.equal(meant(DAYS, '背单词', NOW), null, 'done'); assert.equal(meant(DAYS, '取快递', NOW), null, 'tomorrow'); assert.equal(meant(DAYS, '写周报', NOW), null); });
+test('what was just put down and is not done comes first', () => {
+  assert.equal(nextOf(DAYS, NOW, '买豆子')?.title, '买豆子'); assert.equal(meant(DAYS, '', NOW, '买豆子')?.title, '买豆子'); assert.equal(meant(DAYS, '', NOW, '背单词')?.title, '写论文', 'that one is ticked');
+  assert.equal(nextOf([it('写论文'), it('读书', { time: '21:00' })], NOW, '写论文')?.title, '写论文', 'an hour is no reason to stop'); assert.equal(nextOf([it('写论文')], NOW, '写论文')?.title, '写论文');
 });
 test('a session is for what stands in its line, also when that is ticked off before the end', () => {
   assert.equal(during(DAYS, '写论文', '写论文', NOW)?.title, '写论文'); assert.equal(during(DAYS, '写论文', ' 组会', NOW)?.title, '组会', 'written on the way'); assert.equal(during(DAYS, '写论文', '背单词', NOW)?.title, '背单词', 'done meanwhile');

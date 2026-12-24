@@ -9,14 +9,13 @@ import { seeded, type Day } from '../../days/model.ts';
 import { dayAt, days, firstDay } from '../../days/state.ts';
 import { hourNow, lightAt, scene } from '../../scene/state.ts';
 import { lately } from './lately.ts';
+import { untouched } from './state.ts';
 
 /** The pages as they lie there, from edge to edge. The painter's own marks end a little earlier. */
 const PAGE: Record<'pageL' | 'pageR', Quad> = { pageL: [[524, 694], [884, 704], [884, 816], [478, 808]], pageR: [[904, 706], [1200, 698], [1306, 804], [904, 816]] };
 /** A page seen from above. One unit is a third of a painted pixel across, and from this low nearly an eighth of one down. */
 const W = 1040, H = 880, WIDE = 414, HIGH = 122;
 type Way = [x: number, y: number];
-
-const said = (key: string) => { const [, m, d] = key.split('-').map(Number); return `${m} 月 ${d} 日`; };
 
 /** One page, exactly as large as it will be on the screen: nothing in it is made smaller a second time. */
 function sheet(k: number): [HTMLCanvasElement, CanvasRenderingContext2D] { const c = document.createElement('canvas'); c.width = Math.round(WIDE * k); c.height = Math.round(HIGH * k); const g = c.getContext('2d', { willReadFrequently: true })!; g.imageSmoothingQuality = 'high'; g.scale(c.width / W, c.height / H); return [c, g]; }
@@ -29,7 +28,8 @@ function pen(g: CanvasRenderingContext2D, text: string, x: number, y: number, si
 function crisp(c: HTMLCanvasElement, g: CanvasRenderingContext2D, much = .38): void {
   const w = c.width, h = c.height, d = g.getImageData(0, 0, w, h), p = d.data, q = new Uint8ClampedArray(p), row = w * 4; for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = (y * w + x) * 4; if (q[i + 3] < 250) continue; for (let j = i; j < i + 3; j++) p[j] = q[j] * (1 + 4 * much) - much * (q[j - 4] + q[j + 4] + q[j - row] + q[j + row]); } g.putImageData(d, 0, 0);
 }
-async function left(k: number, from: Way, d: Day): Promise<HTMLCanvasElement> { const [c, g] = sheet(k); await document.fonts.load('700 40px "Cabin Serif"', said(d.key)); record(g, k, from, d, W * .53, H * .44, 600); pen(g, said(d.key), W * .53, H * .885, 72, -.012); return c; }
+/** Today lies in the inner half of its page: on the outer one there is a slip with what it holds (View.tsx). */
+function left(k: number, from: Way, d: Day): HTMLCanvasElement { const [c, g] = sheet(k); record(g, k, from, d, W * .73, H * .5, 540); return c; }
 function before(k: number, from: Way, list: Day[]): HTMLCanvasElement | null {
   if (!list.length) return null; const [c, g] = sheet(k); list.forEach((d, i) => { const r = seeded(`lies ${d.key}`), x = W * (.2 + .27 * (i % 3)) + (r() - .5) * 22, y = H * (i < 3 ? .24 : .7) + (r() - .5) * 20; record(g, k, from, d, x, y, 250); pen(g, String(Number(d.key.slice(8))), x, y + 178, 66, (r() - .5) * .08); }); return c;
 }
@@ -49,7 +49,7 @@ let laid = '', on: Stage | null = null, held: SceneArt | null = null;
 export function layTable(stage: Stage): void {
   const art = stage.art; if (stage.scene !== 'days' || !art) return; if (held !== art) { held = art; for (const n of ['pageL', 'pageR'] as const) if (art.spots[n]) art.spots[n].quad = PAGE[n]; }
   openUp(); if (!album.get().ready) return; const now = Date.now(), list = inside().slice(0, 2), s = scene.get(), l = lightAt(hourNow(s.hour)), light: Light = l, k = Math.round(stage.scale * Math.min(2, devicePixelRatio || 1) * 1.1 * 12) / 12;
-  const key = [...list.map((x) => x.id), days.get().rev, Math.floor(now / 6e5), light, k].join(' '); if (key === laid && on === stage) return; laid = key; on = stage;
+  const none = untouched(now), key = [none, ...list.map((x) => x.id), days.get().rev, Math.floor(now / 6e5), light, k].join(' '); if (key === laid && on === stage) return; laid = key; on = stage;
   const from: Way = light === 'night' || light === 'dusk' ? [2.4, .6] : [1.6, 1.8], all = lately(now, dayAt, firstDay(now), dayNow(now));
-  void Promise.all([left(k, from, all[0]), list.length ? prints(k, from, list.map((x) => ({ id: x.id, url: picOf(x), shape: 1.6 }))) : before(k, from, all.slice(1))]).then(([a, b]) => { if (laid !== key || on !== stage) return; stage.put('pageL', a); stage.put('pageR', b); });
+  void Promise.all([none ? null : left(k, from, all[0]), list.length ? prints(k, from, list.map((x) => ({ id: x.id, url: picOf(x), shape: 1.6 }))) : before(k, from, all.slice(1))]).then(([a, b]) => { if (laid !== key || on !== stage) return; stage.put('pageL', a); stage.put('pageR', b); });
 }

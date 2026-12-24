@@ -1,24 +1,22 @@
 // 歌手: a name, and the records that belong to it.
 import { useMemo, useRef } from 'react';
-import { Invite, Nothing, openFrom, Sleeves } from './ShelfTab.tsx';
+import { go } from '../app/nav.ts';
+import { Invite, openFrom, Sleeves } from './ShelfTab.tsx';
 import { TrackTable } from './TrackTable.tsx';
 import { Art, Rail, link, sleeveOf, useRestore, useWidth, useWindow } from './kit.tsx';
-import { fit, flow, fold, matcher, type Artist } from './model.ts';
+import { fit, flow, fold, type Artist } from './model.ts';
 import { tintOf } from '../lib/tint.ts';
 import { albumMenu, toArtist } from './actions.ts';
-import { toFind } from '../rooms/shop/door.ts';
-import { sources } from './remote.ts';
+import { openFind } from '../find/open.ts';
+import { connected, remote } from './remote.ts';
 
 /** The label over the first record, the names under the rail, and the way down to the next artists. */
 const GAP = 22, HEAD = 44, PAD = 6, CAP = 42, WANT = 150;
 
+/** `q`: the name of one of them, whose records are shown alone. */
 export function ArtistsTab({ artists, q }: { artists: Artist[]; q: string }) {
-  const hits = useMemo(() => { if (!q.trim()) return artists; const hit = matcher(q); return artists.filter((a) => hit(a, () => [a.name])); }, [artists, q]);
-  const one = q ? hits.find((a) => fold(a.name) === fold(q.trim())) ?? (hits.length === 1 ? hits[0] : null) : null;
-  if (!artists.length) return <Invite tall />;
-  if (one) return <OneArtist a={one} />;
-  if (!hits.length) return <Nothing q={q} what="架上没有" />;
-  return <List artists={hits} name={`artists-${q}`} />;
+  const one = useMemo(() => (q ? artists.find((a) => fold(a.name) === fold(q)) : undefined), [artists, q]);
+  return !artists.length ? <Invite tall /> : one ? <OneArtist a={one} /> : <List artists={artists} name="artists" />;
 }
 
 function List({ artists, name }: { artists: Artist[]; name: string }) {
@@ -42,9 +40,10 @@ function List({ artists, name }: { artists: Artist[]; name: string }) {
 }
 
 function OneArtist({ a }: { a: Artist }) {
+  const net = remote.use((r) => connected(r.accounts).length > 0);
   return (
     <div className="lib-in lib-one">
-      <header><h1 className="slip">{a.name}</h1>{sources().length > 0 && <button type="button" className="slip say" onClick={() => toFind(a.name, 'online')}>在网上找更多</button>}</header>
+      <header><h1 className="slip">{a.name}</h1><button type="button" className="slip say" onClick={() => go('library', { tab: 'artists', q: '' })}>所有歌手</button>{net && <button type="button" className="slip say" onClick={() => openFind(a.name)}>在网上找更多</button>}</header>
       {a.albums.length > 0 && <Sleeves items={a.albums} name={`artist-${a.name}`} focus />}
       {a.tracks.length > 0 && <><div className="lib-sheet"><h2>{a.tracks.length} 首歌</h2><TrackTable tracks={a.tracks} name={`artist-songs-${a.name}`} from={{ kind: 'tracks', title: a.name }} keep={false} /></div></>}
     </div>

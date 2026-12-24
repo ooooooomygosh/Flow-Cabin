@@ -1,4 +1,5 @@
 // The vocabulary every part of the cabin shares. Electron and the page both import this file.
+import type { SkyNow, Town } from './sky.ts';
 
 export type OnlineSource = 'qq' | 'netease';
 export type SourceId = 'cabin' | 'local' | OnlineSource;
@@ -43,6 +44,8 @@ export interface Album {
   released?: string;
   label?: string;
   about?: string;
+  /** Nobody sings on it: said by the index of the built-in records. */
+  instrumental?: boolean;
   trackCount?: number;
   /** Present once the album has been opened. Sorted by disc and number. */
   tracks?: Track[];
@@ -142,6 +145,9 @@ export interface UpdateState {
   message?: string;
 }
 
+/** How often something was pressed since the last time, anywhere on the computer. Which key it was, nobody knows. */
+export interface Presses { keys: number; clicks: number }
+
 /** Everything the page may ask of the machine. The web build has its own implementation. */
 export interface Bridge {
   platform: 'mac' | 'win' | 'linux' | 'web';
@@ -163,6 +169,8 @@ export interface Bridge {
     addFolder(): Promise<LibrarySnapshot | null>;
     /** Files or folders dropped on the window. */
     addDropped(files: File[]): Promise<LibrarySnapshot | null>;
+    /** Desktop only. The songs behind files or folders that were dropped, whether they are new or not. A scan is waited for until it has found some. */
+    songsIn?(files: File[]): Promise<string[]>;
     removeFolder(path: string): Promise<LibrarySnapshot>;
     /** Desktop only. Asks where a missing folder is now; its songs keep their hearts and places. null when nothing was picked. */
     moveFolder?(path: string): Promise<LibrarySnapshot | null>;
@@ -197,6 +205,8 @@ export interface Bridge {
     through(on: boolean): void;
     /** The small window only: the pointer in window pixels, wherever on the screen it is. */
     onPointer(cb: (p: { x: number; y: number }) => void): () => void;
+    /** The small window only: somebody types or clicks, in whatever program. The first press comes at once, the next ones every 16 ms at most. */
+    onKeys(cb: (p: Presses) => void): () => void;
     fullscreen(on?: boolean): void;
     minimize(): void;
     maximize(): void;
@@ -205,6 +215,13 @@ export interface Bridge {
     /** Hidden or minimised windows stop drawing. */
     onVisible(cb: (visible: boolean) => void): () => void;
     onFullscreen(cb: (on: boolean) => void): () => void;
+  };
+  /** The weather out there (Open-Meteo). What leaves the computer is a point rounded to eleven kilometres, or the name somebody typed. */
+  sky: {
+    /** null when it cannot be had now. */
+    now(p: { lat: number; lon: number }): Promise<SkyNow | null>;
+    /** Towns by name, in Chinese or in their own letters. null when nobody could be asked. */
+    places(q: string): Promise<Town[] | null>;
   };
   media: {
     /** Media keys, tray, dock menu. */

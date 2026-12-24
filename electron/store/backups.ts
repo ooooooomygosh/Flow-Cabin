@@ -17,13 +17,13 @@ export const bundle = (docs: Docs, version: string, at = Date.now()): Bundle => 
 /** Reads a file somebody picked. Throws with a sentence for the user. */
 export function readBundle(data: Buffer): Bundle {
   let v: unknown;
-  try { const raw = data[0] === 0x1f && data[1] === 0x8b ? gunzipSync(data, { maxOutputLength: MAX }) : data; v = JSON.parse(raw.toString('utf8').replace(/^\ufeff/, '')); } catch { throw new Error('这个文件读不出来，可能没有下载完整。'); }
+  try { const raw = data[0] === 0x1f && data[1] === 0x8b ? gunzipSync(data, { maxOutputLength: MAX }) : data; v = JSON.parse(raw.toString('utf8').replace(/^\ufeff/, '')); } catch { throw new Error('这个文件读不出来，可能不完整，换一份试试'); }
   const b = v as Partial<Bundle> | null;
-  if (!b || b.app !== 'flow-cabin' || b.kind !== 'backup' || !b.docs || typeof b.docs !== 'object' || Array.isArray(b.docs)) throw new Error('这不是心流小屋的备份文件。');
-  if (b.format !== 1) throw new Error('这份备份来自更新的版本，先更新小屋再导入。');
+  if (!b || b.app !== 'flow-cabin' || b.kind !== 'backup' || !b.docs || typeof b.docs !== 'object' || Array.isArray(b.docs)) throw new Error('这不是心流小屋的备份文件，换一份试试');
+  if (b.format !== 1) throw new Error('这份备份来自更新的版本，先更新小屋再导入');
   const docs: Docs = {};
-  for (const [k, x] of Object.entries(b.docs)) { if (!goodKey(k)) throw new Error('备份文件里有认不出的内容，没有导入。'); if (x && typeof x === 'object') docs[k] = x; }
-  if (!Object.keys(docs).length) throw new Error('这份备份是空的。');
+  for (const [k, x] of Object.entries(b.docs)) { if (!goodKey(k)) throw new Error('备份文件里有认不出的内容，没有导入，换一份试试'); if (x && typeof x === 'object') docs[k] = x; }
+  if (!Object.keys(docs).length) throw new Error('这份备份是空的，换一份试试');
   const { photos, ...rest } = b as Bundle; return { ...rest, docs, ...(Array.isArray(photos) && { photos }) };
 }
 
@@ -42,7 +42,7 @@ export function createBackups(o: { dir: string; docs: DocStore; version: string;
     for (const old of list().filter((b) => b.reason === reason).slice(KEEP[reason])) fs.rmSync(path.join(o.dir, old.id), { force: true });
     return { id, at, bytes: data.length, reason };
   }
-  function read(id: string): Bundle { if (!NAME.test(id)) throw new Error('找不到这份备份。'); let data: Buffer; try { data = fs.readFileSync(path.join(o.dir, id)); } catch { throw new Error('找不到这份备份。'); } return readBundle(data); }
+  function read(id: string): Bundle { if (!NAME.test(id)) throw new Error('这份备份已经不在了，换一份试试'); let data: Buffer; try { data = fs.readFileSync(path.join(o.dir, id)); } catch { throw new Error('这份备份已经不在了，换一份试试'); } return readBundle(data); }
   return {
     list, make, read,
     /** The newest copy of a single document. */
@@ -51,4 +51,3 @@ export function createBackups(o: { dir: string; docs: DocStore; version: string;
     async restore(b: Bundle): Promise<void> { make('before-restore'); await o.docs.replace(b.docs); },
   };
 }
-export type Backups = ReturnType<typeof createBackups>;

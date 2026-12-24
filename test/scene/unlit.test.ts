@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { FOOT, OPEN, formOf } from '../../src/app/dock/shape.ts';
+import { slipAt } from '../../src/focus/place.ts';
 import { AREA } from '../../src/rooms/roof/sky.ts';
 import { aim, framed, scaleIn } from '../../src/scene/aim.ts';
 import { HIGH, area } from '../../src/scene/area.ts';
@@ -15,7 +16,7 @@ function lies(id: SceneId, style: StyleId, w: number, h: number) { const a = fra
 
 test('on the roof the open glass lies over the lantern: so the lantern that is off belongs to the picture under it', () => {
   for (const [w, h] of [[1440, 900], [1080, 700], [1920, 1080]]) for (const style of ['ink', 'soft'] as const) {
-    const m = lies('roof', style, w, h), [x, y, bw, bh] = boxOf(PAPERS.roof![style]), f = formOf({ w, beside: false, open: true, more: false, wall: false, bare: false, text: 80, tail: 28, run: 0 });
+    const m = lies('roof', style, w, h), [x, y, bw, bh] = boxOf(PAPERS.roof![style]), f = formOf({ w, beside: false, open: true, wall: false, bare: false, text: 80, tail: 28, slip: slipAt(m, w, false, 'roof') });
     assert.ok(m.ox + (x + bw) * m.k > f.cx - f.l - 6 && m.oy + (y + bh) * m.k > h - FOOT - OPEN, `${w}x${h}: they meet`);
   }
   for (const id of Object.keys(PAPERS) as SceneId[]) for (const style of ['ink', 'soft'] as const) {

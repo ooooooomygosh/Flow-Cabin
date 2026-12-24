@@ -247,5 +247,10 @@
    878,
    693
   ]
- }
+ },
+ "green": [
+  "room-day.webp",
+  "room-dusk.webp",
+  "room-night.webp"
+ ]
 }

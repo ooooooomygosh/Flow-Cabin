@@ -6,9 +6,6 @@ import type { SceneArt, SceneId, StyleId } from '../stage/types.ts';
 export interface Shown { /** The scene on screen, not only wanted. null until the first one is there. */ at: SceneId | null; style: StyleId; art: SceneArt | null }
 export const shown = createStore<Shown>({ at: null, style: 'ink', art: null });
 
-/** A page steps aside for a moment so that one sees the room behind it change. `room`: it is still there while the page comes back. */
-export const peek = createStore<{ page: boolean; room: boolean }>({ page: false, room: false });
-
 /** Whether the stage can draw the glass of the player. Where it cannot, the page does it, as it does over pages. */
 export const pane = createStore<{ drawn: boolean }>({ drawn: true });
 

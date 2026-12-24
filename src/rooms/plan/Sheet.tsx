@@ -23,19 +23,19 @@ const LEFT = 146, RIGHT = 860, TOP = 134, LOW = 790, MARGIN = 30, PANEL = 372;
 /** So long a thing just ticked stays where it is before it makes room. */
 const LINGER = 1400;
 /** Said at the foot of a day that is done, a different one every day. */
-const DONE = ['都做完了，剩下的时间是你的。', '写下的都做到了，歇着吧。', '一件不剩，去听张唱片吧。', '今天到这里就很好。', '都划掉了，伸个懒腰。'];
+const DONE = ['都做完了，剩下的时间是你的。', '写下的都做到了，歇着吧。', '一件不剩，去听张唱片吧。', '今天到这里就很好。', '都划掉了，起来走走。'];
 
 export function Sheet() {
   useState(() => { initPlan(); reset(); });
   const box = useRef<HTMLDivElement>(null), list = useRef<HTMLUListElement>(null), slip = useRef<HTMLDivElement>(null), line = useRef<HTMLInputElement>(null);
-  const day = sheet.use((s) => s.day), today = sheet.use((s) => s.today), all = plan.use((s) => s.items), settled = plan.use((s) => s.settled), week = sheet.use((s) => s.week), picked = sheet.use((s) => s.pick), running = useRunningItem()?.id ?? null, busy = focus.use((f) => f.mode === 'focus'), [stop, setStop] = useState<string | null>(null);
+  const day = sheet.use((s) => s.day), today = sheet.use((s) => s.today), all = plan.use((s) => s.items), settled = plan.use((s) => s.settled), week = sheet.use((s) => s.week), running = useRunningItem()?.id ?? null, busy = focus.use((f) => f.mode === 'focus'), [stop, setStop] = useState<string | null>(null);
   const mine = ofDay(all, day), [born] = useState(Date.now), [unfolded, setUnfolded] = useState<string | null>(null), [tight, setTight] = useState(false), [, later] = useState(0), seen = (i: Item) => open(i) || (i.doneAt! > born && Date.now() - i.doneAt! < LINGER), items = tight && unfolded !== day ? mine.filter(seen) : mine, away = mine.length - items.length, ticked = mine.filter((i) => !open(i));
-  const ids = items.map((i) => i.id), left = day === today ? leftovers(all, settled, today) : [], next = day === today && !running && !picked ? nextOf(all, Date.now(), putDown())?.id : null, todo = mine.filter(open).length, hours = items.some((i) => i.time), tab = stop && ids.includes(stop) ? stop : ids[0];
+  const ids = items.map((i) => i.id), left = day === today ? leftovers(all, settled, today) : [], next = day === today && !running ? nextOf(all, Date.now(), putDown())?.id : null, todo = mine.filter(open).length, hours = items.some((i) => i.time), tab = stop && ids.includes(stop) ? stop : ids[0];
   const carry = useCarry({ sheet: box, list, slip, ids, onOrder: place, onDay: (id, d) => { const to = document.querySelectorAll<HTMLElement>('.pl-week [data-day]')[d]?.dataset.day; if (to && to !== day) move(id, to); }, onLeaf: leaf }), held = carry.held && items.find((i) => i.id === carry.held!.id);
 
   // Beside an open panel in a small window the left of the paper is out of sight: the writing moves in.
   useLayoutEffect(() => { const put = (m = mapNow()) => { const el = box.current!, right = innerWidth - (nav.get().panel ? PANEL : 0), l = Math.max(0, -m.ox / m.k + MARGIN - LEFT), r = Math.max(0, RIGHT - (right - m.ox) / m.k + MARGIN), v = `0 ${r.toFixed(0)}px 0 ${l.toFixed(0)}px`; if (el.dataset.at !== v) { el.dataset.at = v; el.style.padding = v; el.style.setProperty('--pl-in', `${l.toFixed(0)}px`); } }; put(); return onMap(put); }, []);
-  useEffect(() => { pen.line = line.current; return () => { pen.line = null; }; }, []);
+  useEffect(() => { const el = (pen.line = line.current!); return () => { pen.line = null; pen.left = el.value; }; }, []);
   useEffect(() => { // Enter with nothing in hand takes up the pen
     const key = (e: KeyboardEvent) => { if (e.key === 'Enter' && !e.defaultPrevented && !e.isComposing && e.target === document.body) { e.preventDefault(); writeHere(); } }; addEventListener('keydown', key); return () => removeEventListener('keydown', key);
   }, []);
@@ -55,7 +55,7 @@ export function Sheet() {
           <ul ref={list} className="pl-list" aria-label="要做的事" onScroll={pages.onScroll} onKeyDownCapture={() => { byKey.current = true; }} onPointerDownCapture={() => { byKey.current = false; }}>{items.map((i, n) => <Row key={i.id} item={i} today={today} stop={i.id === tab} next={i.id === next} running={i.id === running} busy={busy} hours={hours} held={carry.held?.id === i.id} style={carry.style(n)} onHold={carry.start} onStop={setStop} />)}</ul>
         </div>
         <div className={cx('pl-line', pages.low && 'low')} onClick={writeHere}>
-          <Line field={line} label="写下一件要做的事" day={day} hint={mine.length ? (day < today ? '补一笔' : '还有什么') : day < today ? '补一笔' : day === today ? '今天做些什么？' : `${dayWord(day, today)}做些什么？`} onSay={say} onKey={(e, text) => { if (e.key === 'ArrowUp' && !text) { e.preventDefault(); list.current?.querySelector<HTMLElement>('li:last-child .pl-title')?.focus(); } }}>{pages.below + pages.above > 0 && <button type="button" className="say pl-more" onClick={(e) => { e.stopPropagation(); pages.turn(); }}>{pages.below ? `下面还有 ${pages.below} 件` : `上面还有 ${pages.above} 件`}</button>}</Line>
+          <Line field={line} text={pen.left} label="写下一件要做的事" day={day} hint={mine.length ? (day < today ? '补一笔' : '还有什么') : day < today ? '补一笔' : day === today ? '今天做些什么？' : `${dayWord(day, today)}做些什么？`} onSay={say} onKey={(e, text) => { if (e.key === 'ArrowUp' && !text) { e.preventDefault(); list.current?.querySelector<HTMLElement>('li:last-child .pl-title')?.focus(); } }}>{pages.below + pages.above > 0 && <button type="button" className="say pl-more" onClick={(e) => { e.stopPropagation(); pages.turn(); }}>{pages.below ? `下面还有 ${pages.below} 件` : `上面还有 ${pages.above} 件`}</button>}</Line>
         </div>
         <footer className="pl-foot">
           {tight && ticked.length > 0 && <p key="done"><button type="button" className="say pl-fold" aria-expanded={!away} onClick={() => { const show = unfolded !== day; setUnfolded(show ? day : null); if (show) setTimeout(() => reveal(list.current?.querySelector<HTMLElement>('.done'), 'smooth'), 60); }}>{unfolded === day ? '收起做完的' : `做完 ${ticked.length} 件`}</button></p>}

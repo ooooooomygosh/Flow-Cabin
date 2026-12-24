@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BEAT, CHOICE, CHOICES, IDLE, MIN, begin, breakLength, clampMinutes, doneWords, elapsedMs, keepGoing, nextLook, offerNotes, parts, pause, read, rememberNote, rest, resume, revive, reviveChoices, shift, stop, stretch, tick, watchClock, type Happened, type Prefs, type Run, type Step } from '../../src/focus/machine.ts';
+import { BEAT, CHOICE, CHOICES, IDLE, MIN, begin, breakLength, clampMinutes, doneWords, elapsedMs, keepGoing, nextLook, offerNotes, parts, pause, read, rememberNote, rest, resume, revive, reviveChoices, shift, slipWords, stop, tick, watchClock, type Happened, type Prefs, type Run, type Step } from '../../src/focus/machine.ts';
 
 const T0 = new Date(2026, 11, 23, 9, 0, 0).getTime();
 const P: Prefs = { breakMin: 5, longMin: 15, every: 4, autoBreak: false };
@@ -39,14 +39,19 @@ test('time comes from the clock however seldom the state is looked at', () => {
   assert.equal(seldom.at.elapsed, 1200);
 });
 
-test('rings once at the planned end and goes on counting', () => {
+test('rings once at the planned end; until somebody answers nothing more is counted', () => {
   const d = new Desk().start(25).pass(25 * MIN);
   assert.deepEqual(d.of('ring'), [{ type: 'ring', what: 'focus' }]);
   assert.equal(d.run.mode, 'focus');
   d.pass(7 * MIN + 12_000);
   assert.equal(d.of('ring').length, 1); assert.equal(d.at.left, -432); assert.equal(d.at.progress, 1);
+  const on = new Desk(); on.run = d.run; on.now = d.now; on.do(keepGoing(on.run)).pass(MIN).do(stop(on.run, on.now)); assert.equal(on.of('focus:end')[0].seconds, 33 * 60 + 12, 'whoever says so goes on');
   d.do(stop(d.run, d.now));
-  const [e] = d.of('focus:end'); assert.equal(e.seconds, 32 * 60 + 12); assert.equal(e.planned, 1500); assert.equal(e.finished, true); assert.equal(e.startedAt, T0);
+  const [e] = d.of('focus:end'); assert.equal(e.seconds, 1500); assert.deepEqual(e.parts, [[T0, 1500]]); assert.equal(e.planned, 1500); assert.equal(e.finished, true); assert.equal(e.startedAt, T0); assert.equal(d.run.endedAt, T0 + 25 * MIN);
+});
+test('two hours later at the bell: the break begins now, the session ended then', () => {
+  const d = new Desk().start(25).pass(2 * H + 25 * MIN); d.do(rest(d.run, d.now, P)); assert.equal(d.of('focus:end')[0].seconds, 1500); assert.equal(d.at.left, 300);
+  const again = new Desk().start(25).pass(H).start(25); assert.equal(again.of('focus:end')[0].seconds, 1500); assert.equal(again.at.left, 1500);
 });
 
 test('the ring comes at the exact second, not at the next heartbeat', () => {
@@ -112,7 +117,7 @@ test('waking shortly after the end still rings; long after, it is closed at the 
 });
 
 test('over time already seen before the lid closed is kept, the night is not', () => {
-  const d = new Desk().start(25).pass(40 * MIN).away(8 * H);
+  const d = new Desk().start(25).pass(26 * MIN); d.do(keepGoing(d.run)).pass(14 * MIN).away(8 * H);
   const sec = d.of('focus:end')[0].seconds; assert.ok(sec >= 40 * 60 - BEAT / 1000 && sec <= 40 * 60, String(sec));
 });
 
@@ -140,6 +145,7 @@ test('the break ends by itself with one ring', () => {
   assert.equal(d.run.mode, 'idle'); assert.equal(d.of('break:end').length, 1); assert.deepEqual(d.of('ring').map((r) => r.what), ['focus', 'break']);
   const s = new Desk().start(25).pass(25 * MIN); s.do(rest(s.run, s.now, P)).away(3 * H);
   assert.equal(s.run.mode, 'idle'); assert.deepEqual(s.of('ring').map((r) => r.what), ['focus'], 'no chime for a break that ended hours ago');
+  assert.equal(d.of('break:end')[0].out, true, 'it ran out'); const e = new Desk().start(25).pass(25 * MIN); e.do(rest(e.run, e.now, P)).pass(MIN).do(stop(e.run, e.now)); assert.equal(e.of('break:end')[0].out, false, 'somebody ended it');
 });
 
 test('every fourth break is long, then the count starts again', () => {
@@ -165,13 +171,6 @@ test('starting over a running session hands the first one over', () => {
 test('minutes stay between five and four hours', () => {
   assert.deepEqual([0, 4.4, 25.4, 240, 999].map(clampMinutes), [5, 5, 25, 240, 240]);
   assert.equal(new Desk().start(240).at.left, 4 * 3600);
-});
-
-test('the plan can be changed while running, never to a moment that has passed', () => {
-  const d = new Desk().start(25).pass(12 * MIN); d.do(stretch(d.run, d.now, 40)); assert.equal(d.at.left, 28 * 60);
-  d.do(stretch(d.run, d.now, 5)); assert.equal(d.run.length, 15 * 60);
-  d.pass(3 * MIN); assert.equal(d.of('ring').length, 1);
-  d.pass(MIN).do(stretch(d.run, d.now, 30)); assert.equal(d.run.rangAt, null); d.pass(14 * MIN); assert.equal(d.of('ring').length, 2, 'a longer plan rings again at its own end');
 });
 
 test('shift moves every moment of the session together', () => {
@@ -216,8 +215,13 @@ test('the end says what was done, and a long note leaves the time in sight', () 
   assert.equal(doneWords('准备周五的汇报：第二版方案和上次会议里没说清楚的三个问题', 3000), '「准备周五的汇报：第二版方案和上…」做了 50 分钟'); assert.equal(doneWords('高数习题 7.2 到 7.4', 1500), '「高数习题 7.2 到 7.4」做了 25 分钟');
 });
 
+test('on the slip the thing and the time stand side by side', () => {
+  assert.equal(slipWords('写论文第三章', 1500), '写论文第三章，25 分钟'); assert.equal(slipWords(' ', 720), '做了 12 分钟'); assert.equal(slipWords('准备周五的汇报：第二版方案和上次会议里没说清楚的问题', 3000), '准备周五的汇报：第二版方案和上次会…，50 分钟');
+});
+
 test('preferences are checked one by one', () => {
   assert.deepEqual(reviveChoices(undefined), CHOICES);
-  const c = reviveChoices({ focusMin: 9999, breakMin: 'x', longMin: 20.4, every: 0, autoBreak: false, countUp: 1, chime: .35, recent: ['a', 4, ' ', 'b'] });
-  assert.deepEqual(c, { focusMin: 240, breakMin: 5, longMin: 20, every: 0, autoBreak: false, countUp: false, chime: .35, recent: ['a', 'b'] });
+  const c = reviveChoices({ focusMin: 9999, breakMin: 'x', longMin: 20.4, every: 0, rests: true, countUp: 1, chime: .35, recent: ['a', 4, ' ', 'b'] });
+  assert.deepEqual(c, { focusMin: 240, breakMin: 5, longMin: 20, every: 0, autoBreak: true, countUp: false, chime: .35, recent: ['a', 'b'] });
+  assert.equal(reviveChoices({ autoBreak: true }).autoBreak, false, 'nobody had asked for it in the older versions');
 });

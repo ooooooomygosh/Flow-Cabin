@@ -1,14 +1,15 @@
 // The fire in the picture. The painting has one that always burns alike; here it burns low by itself, higher the louder one hears it,
-// fuller for a while after a log, and sinks to embers when it is covered or somebody has fallen asleep. It is painted into two places of the scene: a shade over the whole fireplace, and the flames with the wall behind them.
+// fuller for a while after a log, down to a few flames by the end of a stretch of work, and to embers when somebody has fallen asleep. It is painted into two places of the scene: a shade over the whole fireplace, and the flames with the wall behind them.
 import { pictures } from '../../stage/pictures.ts';
 import type { Light, StyleId } from '../../stage/types.ts';
 import type { Stage } from '../../stage/stage.ts';
 import { heard } from '../../outside/index.tsx';
-import { hourNow, lightAt, scene } from '../../scene/state.ts';
+import { hourNow, roomLight, scene } from '../../scene/state.ts';
 import { shown, theStage, wake } from '../../scene/look.ts';
 import { every } from '../../scene/beat.ts';
 import { FALL, burst, caught, fuller, height, lay, type Log } from './embers.ts';
-import { isCovered, kept } from './state.ts';
+import { on } from '../../lib/bus.ts';
+import { isOut, kept, lightIt } from './state.ts';
 import flamesUrl from './art/flames.webp';
 import logsUrl from './art/logs.webp';
 import logUrl from './art/log.webp';
@@ -27,12 +28,14 @@ const plate = (s: StyleId, l: Light) => pic(PLATES[`./art/hearth-${s}-${l}.webp`
 const sheet = (w: number, h: number) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c.getContext('2d')!; };
 
 let logs: Log[] = [], size = 0, sparks: { x: number; y: number; vx: number; vy: number; age: number; life: number; r: number }[] = [];
-export const lightNow = (): Light => { const s = scene.get(), l = lightAt(hourNow(s.hour)); return !s.lamp && l !== 'day' ? 'dim' : l; };
+export const lightNow = (): Light => roomLight(hourNow(scene.get().hour));
 /** One more log. Embers fly when it lands. */
-export function addLog(): void {
+function addLog(): void {
   const now = performance.now(); logs = lay(logs, now); wake(6000);
   setTimeout(() => { for (let i = 0; i < 34; i++) sparks.push({ x: 143 + (Math.random() - .5) * 120, y: RAIL - 26 - Math.random() * 14, vx: (Math.random() - .5) * 46, vy: -60 - Math.random() * 130, age: -Math.random() * .25, life: .7 + Math.random() * 1.3, r: .8 + Math.random() * 1.3 }); }, FALL);
 }
+/** Whoever begins here lays wood on the fire, and once more when it is time to sit back. */
+const feed = (): void => { if (shown.get().at === 'rest') { lightIt(); addLog(); setTimeout(addLog, 700); } }; on('focus:start', feed); on('break:start', feed);
 /** For the stage: sparks and flicker, a little above the level right after a log. A quiet fire throws a third of them. */
 export const glow = (): number => { const now = performance.now(), on = heard('fire'), k = kept(); return (on > 0 ? height(on, k) + fuller(logs, now) : .14 + .22 * k) + burst(logs, now) * 1.8; };
 
@@ -50,7 +53,7 @@ export function burn(): () => void {
     const st = theStage(), now = performance.now(), dt = Math.min(.1, (now - last) / 1000); last = now; if (!st || st.scene !== 'rest' || !st.art?.spots.flame) return;
     const style = shown.get().style, light = lightNow(); if (look.style !== style) { look.style = style; look.from = look.to = light; look.k = 1; } if (look.k >= 1 && look.to !== light && plate(style, light)) { look.from = look.to; look.to = light; look.k = 0; } if (look.k < 1) look.k = Math.min(1, look.k + dt / (look.from === 'dim' || look.to === 'dim' ? .55 : 3.2));
     const a = plate(style, look.from), b = plate(style, look.to), fl = pic(flamesUrl), occ = pic(logsUrl), wood = pic(logUrl); if (!b || !fl || !occ) return;
-    const k0 = caught(now - came), ash = isCovered(); if (ash) logs = logs.filter((l) => now - l.at < 3000); const want = height(heard('fire'), kept()) + (ash ? 0 : fuller(logs, now)); if (k0 < 1) size = want * k0; size += (want * k0 - size) * Math.min(1, dt * (want > size ? 1.5 : .9)); if (Math.abs(want - size) < .002) size = want;
+    const k0 = caught(now - came), ash = isOut(); if (ash) logs = logs.filter((l) => now - l.at < 3000); const want = height(heard('fire'), kept()) + (ash ? 0 : fuller(logs, now)); if (k0 < 1) size = want * k0; size += (want * k0 - size) * Math.min(1, dt * (want > size ? 1.5 : .9)); if (Math.abs(want - size) < .002) size = want;
     const e = look.k * look.k * (3 - 2 * look.k), out = Math.max(0, 1 - size / .5), deep = out * (DEEP[look.from] * (1 - e) + DEEP[look.to] * e), breath = .5 + .5 * Math.sin(now * .0011) * Math.sin(now * .00037 + 1);
     // the fireplace without light of its own
     if (Math.abs(deep - told) > .012 || (deep === 0 && told !== 0)) { told = deep; const d = dark; d.clearRect(0, 0, 125, 92); if (deep > 0) { d.save(); d.scale(125, 92); const q = d.createRadialGradient(.5, .5, .29, .5, .5, .5); for (let i = 0; i <= 6; i++) { const x = i / 6; q.addColorStop(x, `rgba(${NIGHT}, ${deep * (1 - x * x * (3 - 2 * x))})`); } d.fillStyle = q; d.fillRect(0, 0, 1, 1); d.restore(); } st.put('rest.shade', d.canvas, { quiet: true }); }

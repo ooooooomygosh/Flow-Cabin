@@ -23,7 +23,9 @@ export function writeLine(s: Span, text: string): void { const t = text.replace(
 
 const was = (key: string): boolean => { const d = dayAt(key); return !isBlank(d) || !!d.note; };
 /** What lies in each of the 24 drawers: the years in which that term was lived here. Empty drawers have none. */
-export function drawers(now = Date.now()): Span[][] { const today = dayOf(now), first = firstDay(now); return TERMS.map((t) => lived(t.no, today, first, was)); }
+/** Nothing has been heard, done or written here yet. */
+export const untouched = (now = Date.now()): boolean => !firstDay(now) && isBlank(dayNow(now));
+export function drawers(now = Date.now()): Span[][] { if (untouched(now)) return TERMS.map(() => []); const today = dayOf(now), first = firstDay(now); return TERMS.map((t) => lived(t.no, today, first, was)); }
 
 export interface Told { albums: Heard[]; heard: number; focus: number; /** The month in the diary that has most of these days. */ month: string }
 export function told(s: Span, now = Date.now()): Told {

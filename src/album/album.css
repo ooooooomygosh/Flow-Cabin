@@ -10,7 +10,8 @@
 /* fresh from the camera */
 .al-blink { position: absolute; inset: 0; z-index: 4; background: #0b0706; opacity: 0; pointer-events: none; animation: al-blink 300ms ease-out; } @keyframes al-blink { 0% { opacity: 0; } 22% { opacity: .94; } 40% { opacity: .94; } }
 .al-fresh { z-index: 7; left: 26px; bottom: calc(var(--bar) + 26px); color: var(--pen); } .al-fresh .al-print { --foot: 58px; padding: 10px 10px 0; rotate: -1.6deg; box-shadow: 0 1px 1px rgba(0, 0, 0, .3), 0 12px 30px rgba(0, 0, 0, .42); animation: al-out 720ms cubic-bezier(.3, .55, .35, 1) backwards; } .al-fresh figcaption { flex-direction: column; justify-content: center; align-items: stretch; } @keyframes al-out { from { transform: translateY(calc(100% + 30px)); } }
-.al-fresh.sill .al-print { animation-name: al-put; animation-duration: 420ms; box-shadow: 0 1px 1px rgba(0, 0, 0, .34), 0 3px 5px rgba(0, 0, 0, .4), 0 10px 18px rgba(0, 0, 0, .28); } @keyframes al-put { from { opacity: 0; transform: translateY(-12px); } }
+/* Above the slip of paper, and behind it when the glass of the player lifts that. */ .al-fresh.high { z-index: 5; bottom: calc(var(--bar) + 110px); } .al-fresh:is(.sill, .high) .al-print { animation-name: al-put; animation-duration: 420ms; }
+.al-fresh.sill .al-print { box-shadow: 0 1px 1px rgba(0, 0, 0, .34), 0 3px 5px rgba(0, 0, 0, .4), 0 10px 18px rgba(0, 0, 0, .28); } @keyframes al-put { from { opacity: 0; transform: translateY(-12px); } }
 .al-fresh .dev { position: absolute; inset: 0; opacity: 0; pointer-events: none; } .al-fresh .dev.a { background: #7a5b43; animation: al-dev 2.1s .5s cubic-bezier(.5, 0, .6, 1) backwards; } .al-fresh .dev.b { background: #17100d; animation: al-dev 1.5s .5s cubic-bezier(.3, 0, .5, 1) backwards; } @keyframes al-dev { from { opacity: 1; } }
 
 /* the open album */

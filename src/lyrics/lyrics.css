@@ -1,6 +1,6 @@
-@property --dim { syntax: '<number>'; inherits: true; initial-value: 1; }
+@property --dim { syntax: '<number>'; inherits: true; initial-value: 1; } @property --ly-least { syntax: '<number>'; inherits: true; initial-value: 0; }
 
-/* Words on a wall. Whoever shows them gives --ly-size (the sung line), --ly-left and --ly-right (margins), --ly-ink and --ly-lit (colours of the light). */
+/* Words on a wall. Whoever shows them gives --ly-size (the sung line), --ly-left and --ly-right (margins), --ly-ink and --ly-lit (colours of the light). --ly-least: no line that is there gets paler than this, for a wall with the sun on it. */
 .ly { position: absolute; inset: 0; color: var(--ly-ink, var(--text)); }
 .ly > * { --z: calc(var(--ly-size, 40px) * var(--ly-scale, 1)); --l: var(--ly-left, 60px); --r: var(--ly-right, 20px); }
 .ly.ly-sans { --ly-font: var(--sans); --ly-weight: 600; } .ly.ly-serif { --ly-font: var(--serif); --ly-weight: 700; }
@@ -12,7 +12,7 @@
 /* --s: how much smaller a line is written while it is not sung. stage.ts counts with the same number. */
 .ly-row { --s: .7; position: absolute; left: 0; right: 0; top: 0; padding: .34em var(--r) .34em var(--l); font-size: calc(1em * var(--fit, 1)); visibility: hidden; transform-origin: var(--l) 50%; scale: var(--s); contain: layout style; animation: ly-in .5s backwards; transition: opacity .28s ease-out, scale .52s cubic-bezier(.3, .7, .2, 1), --dim .36s ease-out; }
 .ly-row.ly-live { visibility: inherit; pointer-events: auto; will-change: translate, scale, opacity; } .ly-row.ly-gone { pointer-events: none; }
-.ly-row.ly-big { --s: 1; } .ly-row.ly-on { --dim: .38; }
+.ly-row.ly-big { --s: 1; } .ly-row.ly-on { --dim: max(.38, var(--ly-least)); }
 .ly-duet .ly-row { padding-right: calc(var(--r) + 13%); }
 .ly-duet .ly-row.ly-other { padding-right: var(--r); padding-left: calc(var(--l) + 13%); text-align: right; transform-origin: calc(100% - var(--r)) 50%; }
 .ly-main { text-wrap: balance; overflow-wrap: anywhere; line-break: strict; }
@@ -45,7 +45,7 @@
 
 /* The name of the song, large: over the first line, and wherever there are no words. */
 .ly-top { padding-top: 0; padding-bottom: .5em; } .ly-title { font: 700 var(--z)/1.2 var(--serif); }
-.ly-title h2 { font: 700 calc(var(--n, 1) * 1em)/1.24 var(--serif); letter-spacing: .01em; text-wrap: balance; overflow-wrap: anywhere; line-break: strict; margin-left: -.04em; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; } .ly-title h3 { margin: 0; font: 400 .42em/1.5 var(--serif); opacity: .74; margin-top: .3em; }
+.ly-title h2 { font: 700 calc(var(--n, 1) * 1em)/1.24 var(--serif); letter-spacing: .01em; text-wrap: balance; overflow-wrap: anywhere; line-break: strict; margin-left: -.04em; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; /* room for what hangs below the line, and none for the top of a fourth */ padding-bottom: .1em; margin-bottom: -.1em; } .ly-title h3 { margin: 0; font: 400 .42em/1.5 var(--serif); opacity: .74; margin-top: .3em; }
 .ly-title p { display: flex; align-items: center; gap: 0 1.1em; font: 400 max(13px, .4em)/1.5 var(--serif); margin-top: .72em; } .ly-title p > * { flex: none; } .ly-title p > span, .ly-title p > i { font-style: normal; flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ly-title p > span { opacity: .92; } .ly-title p > i { opacity: .7; }
 .ly-still { position: absolute; left: var(--l); right: var(--r); } .ly-still > div { pointer-events: auto; position: relative; translate: 0 -50%; padding-bottom: calc(var(--z) * .5); }
 .ly-under { position: absolute; left: 0; top: 100%; font: 400 16px/24px var(--serif); } .ly-under p { opacity: .62; } .ly-under button { border-bottom: 1px solid currentColor; line-height: 22px; } .ly-under button:hover { color: var(--ly-lit); }

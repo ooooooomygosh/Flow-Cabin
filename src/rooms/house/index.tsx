@@ -1,64 +1,54 @@
-// The house seen from outside, cut open: every room is a way in. Rooms where something is going on have their lights on.
-import { useEffect, useRef, useState } from 'react';
+// The yard: one sits out here before the house, and window after window lights up while one works. She is in; one sees the light she sits in.
+// Every room of it is a way in: it lights up under the pointer and says its name, and a click goes there.
+import { useEffect, useRef } from 'react';
 import type { SceneId } from '../../stage/types.ts';
-import { SCENES, been, go, nav } from '../../app/nav.ts';
-import { theStage, wake, shown } from '../../scene/look.ts';
-import { every } from '../../scene/beat.ts';
-import { hourNow, lightAt, scene } from '../../scene/state.ts';
+import { SCENES, go, nav } from '../../app/nav.ts';
+import { NAMES } from '../../app/places.ts';
+import { shown, theStage, wake } from '../../scene/look.ts';
 import { Card } from '../../scene/pin.tsx';
-import { effect } from '../../ambience/index.ts';
 import { createStore } from '../../lib/store.ts';
-import { isFirstStart } from '../../lib/persist.ts';
+import { share } from '../../focus/share.ts';
 import type { Room, Thing } from '../types.ts';
-import { ROOMS } from '../index.ts';
-import { WAYS, floor, neighbour, type Outlines } from './ways.ts';
+import { home, lit } from './windows.ts';
+import { WAYS, neighbour, plate, type Outlines } from './ways.ts';
 import './house.css';
 
-/** The room pointed at: in the picture, with the arrows, or by its name in the strip. */
+/** While somebody comes home (src/app/arrive.ts) the windows follow that instead. */
+export const coming: { k: number | null } = { k: null };
+const INSIDE = SCENES.filter((id) => id !== 'house'), isRoom = (n: string | null): n is SceneId => (INSIDE as (string | null)[]).includes(n);
+
+/** The room pointed at, in the picture or with the arrows. */
 const near = createStore<{ at: SceneId | null }>({ at: null });
 let leaving: ReturnType<typeof setTimeout> | undefined;
-const isRoom = (id: string | null): id is SceneId => (SCENES as (string | null)[]).includes(id);
-/** Between two rooms lies a beam: crossing it does not put the light out. */
-export function hover(id: string | null): void {
-  clearTimeout(leaving); if (!isRoom(id)) { if (near.get().at) leaving = setTimeout(() => point(null), 130); return; }
-  point(id);
-}
 function point(at: SceneId | null): void {
-  if (at === near.get().at) return; near.set({ at }); const st = theStage(); if (at) void st?.warm(at, shown.get().style);
+  clearTimeout(leaving); if (at === near.get().at) return; near.set({ at }); const st = theStage(); if (at) void st?.warm(at, shown.get().style);
   if (st && shown.get().at === 'house') house.live!(st); wake();
 }
+/** Between two rooms lies a beam: crossing it does not put the light out. */
+const over = (name: string | null): void => { if (isRoom(name)) point(name); else if (near.get().at) { clearTimeout(leaving); leaving = setTimeout(() => point(null), 130); } };
 
 function View() {
-  const at = near.use((s) => s.at), things = shown.use((s) => s.art?.things) as Outlines | undefined, first = isFirstStart() && !nav.use((s) => s.past).length, bright = scene.use((s) => lightAt(hourNow(s.hour)) === 'day');
-  const doors = useRef<Partial<Record<SceneId, HTMLButtonElement | null>>>({}), [, again] = useState(0);
-  useEffect(() => { if (at) return every(1000, () => again((n) => n + 1)); }, [at]); // clocks in the rooms go on
+  const at = near.use((s) => s.at), things = shown.use((s) => s.art?.things) as Outlines | undefined, last = useRef<SceneId>('desk'), doors = useRef<Partial<Record<SceneId, HTMLButtonElement | null>>>({}); if (at) last.current = at;
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      const way = WAYS[e.key], art = shown.get().art, t = e.target as Element | null; if (!way || !art || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || document.querySelector('.menu,.dialog') || t?.closest?.('input,textarea,[role=slider],.strip nav,.panel')) return;
-      e.preventDefault(); const from = near.get().at, to = from ? neighbour(SCENES, art.things, from, way) : been.get().room; hover(to); doors.current[to]?.focus({ preventScroll: true });
+      const way = WAYS[e.key], art = shown.get().art, here = document.activeElement; if (!way || !art || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || !here?.closest('.hs-doors')) return; // the arrows belong to the song until one has come to a room with Tab
+      e.preventDefault(); e.stopPropagation(); const to = neighbour(INSIDE, art.things, last.current, way); doors.current[to]?.focus({ preventScroll: true }); point(to);
     };
-    addEventListener('keydown', key, true); // before the keys of the app: here the arrows walk through the house
-    return () => { removeEventListener('keydown', key, true); clearTimeout(leaving); near.set({ at: null }); };
+    addEventListener('keydown', key, true); return () => { removeEventListener('keydown', key, true); clearTimeout(leaving); near.set({ at: null }); };
   }, []);
-  if (!things) return null;
-  const tab = at ?? been.get().room;
+  if (!things) return null; const q = at && things[at];
   return (
     <>
-      <nav className="hs-doors" aria-label="房间">{SCENES.map((id) => { const q = things[id]; if (!q) return null; const xs = q.map((p) => p[0]), ys = q.map((p) => p[1]), x = Math.min(...xs), y = Math.min(...ys);
-        return <button key={id} type="button" ref={(el) => { doors.current[id] = el; }} tabIndex={id === tab ? 0 : -1} aria-label={`${ROOMS[id].name}，${ROOMS[id].note}`} style={{ left: x, top: y, width: Math.max(...xs) - x, height: Math.max(...ys) - y }} onFocus={() => hover(id)} onBlur={() => hover(null)} onClick={() => go(id)} />; })}</nav>
-      {at && things[at] ? <Name id={at} at={floor(things[at])} /> : first && things.door && <Card at={[floor(things.door)[0], 668]} side="above" gap={0} quiet className="slip hs-hello">{bright ? '回来了，水刚烧开' : '到家了，灯给你留着'}</Card>}
+      <nav className="hs-doors" aria-label="房间">{INSIDE.map((id) => { const o = things[id]; if (!o) return null; const xs = o.map((p) => p[0]), ys = o.map((p) => p[1]), x = Math.min(...xs), y = Math.min(...ys);
+        return <button key={id} type="button" ref={(el) => { doors.current[id] = el; }} tabIndex={id === last.current ? 0 : -1} aria-label={NAMES[id]} style={{ left: x, top: y, width: Math.max(...xs) - x, height: Math.max(...ys) - y }} onFocus={(e) => { if (e.currentTarget.matches(':focus-visible')) point(id); }} onBlur={() => over(null)} onClick={() => go(id)} />; })}</nav>
+      {q && <Card key={at} at={plate(q)} side="above" gap={-15} quiet className="slip hs-name">{NAMES[at]}</Card>}
     </>
   );
 }
-/** A paper label on the beam under the room, like the one on a shelf. */
-function Name({ id, at: [x, y] }: { id: SceneId; at: [number, number] }) {
-  const { name, note, now } = ROOMS[id], on = now?.() ?? '';
-  return <Card key={id} at={[x, y + 17]} side="above" gap={0} quiet className="slip hs-name"><p><b>{name}</b><span>{note}</span></p>{on && <em className="num clip">{on}</em>}</Card>;
-}
-
-const way = (id: SceneId): Thing => ({ label: () => null, run: () => go(id) });
+const way = (id: SceneId): Thing => ({ label: () => null, can: () => !nav.get().arriving, run: () => go(id) });
 export const house: Room = {
-  id: 'house', name: '小屋', note: '每一间都能进去', View,
-  things: { ...Object.fromEntries(SCENES.map((s) => [s, way(s)])), door: { label: () => '进门', run: () => { effect('switch'); go(been.get().room); } } },
-  live(stage) { const { room } = been.get(), at = near.get().at; stage.wish.rooms = Object.fromEntries(SCENES.map((s) => [s, s === at ? 1 : ROOMS[s].now?.() ? .86 : s === room ? .6 : .27])); },
+  id: 'house', name: '院子', note: '窗子一扇一扇亮起来，每一间都能进去', View, over,
+  // The cat on the steps is a small one: she looks on, and no hand says that there is something to be had.
+  things: { ...Object.fromEntries(INSIDE.map((s) => [s, way(s)])), door: { ...way('desk'), label: () => '进门' }, cat: { label: () => null, can: () => false } },
+  live(stage) { const { at } = near.get(); stage.wish.rooms = { ...(coming.k == null ? lit(share()) : home(coming.k)), ...(at && { [at]: 1 }) }; },
 };

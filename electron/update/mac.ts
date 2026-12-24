@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFile, spawn } from 'node:child_process';
-import { compareVersions, parseVersion } from './release.ts';
+import { compareVersions, parseVersion, wrong } from './release.ts';
 
 /** SHA-1 of the public signing certificate. Version 3 refuses anything else, and so do we. */
 export const SIGNING_ROOT = 'df8fb879881e5465c5e323137be7aef259ebb787';
@@ -52,7 +52,7 @@ export function createMac(o: MacOptions) {
   async function genuine(app: string): Promise<void> {
     await run('/usr/bin/codesign', ['--verify', '--deep', '--strict', app]);
     const signer = /certificate root = H"([a-f0-9]{40})"/i.exec(await run('/usr/bin/codesign', ['--display', '--requirements', '-', app]))?.[1]?.toLowerCase();
-    if (signer !== root) throw new Error('更新包的签名不是心流小屋的，已经停下，没有安装');
+    if (signer !== root) throw wrong();
   }
   let handed = false;
   const installed = async () => { const v = await plist(o.bundle, 'CFBundleShortVersionString').catch(() => ''); return parseVersion(v) ? v : ''; };
@@ -61,7 +61,7 @@ export function createMac(o: MacOptions) {
     /** Empty when this copy can replace itself, otherwise the sentence that says why not. */
     blocked(): string {
       if (!o.bundle.endsWith('.app') || o.bundle.includes('/AppTranslocation/') || o.bundle.startsWith('/Volumes/')) return '先把心流小屋拖进「应用程序」，从那里打开，才能自己更新';
-      try { fs.accessSync(path.dirname(o.bundle), fs.constants.W_OK); fs.accessSync(o.bundle, fs.constants.W_OK); return ''; } catch { return '没有权限替换「应用程序」里的小屋，要手动下载安装'; }
+      try { fs.accessSync(path.dirname(o.bundle), fs.constants.W_OK); fs.accessSync(o.bundle, fs.constants.W_OK); return ''; } catch { return '没有权限替换「应用程序」里的小屋，要自己下载安装'; }
     },
     waiting: (): boolean => fs.existsSync(receiptFile),
     /** Unpacks the zip and makes sure it is this app, this version, signed by us. Returns the unpacked .app. */
@@ -69,12 +69,12 @@ export function createMac(o: MacOptions) {
       const dir = path.join(o.dir, `staged-${version}`); fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
       try {
         await run('/usr/bin/ditto', ['-x', '-k', zip, dir]);
-        const apps = fs.readdirSync(dir).filter((n) => n.endsWith('.app')); if (apps.length !== 1) throw new Error('更新包不完整');
+        const apps = fs.readdirSync(dir).filter((n) => n.endsWith('.app')); if (apps.length !== 1) throw wrong();
         const app = path.join(dir, apps[0]);
         const [v, id, own, exe] = await Promise.all([plist(app, 'CFBundleShortVersionString'), plist(app, 'CFBundleIdentifier'), plist(o.bundle, 'CFBundleIdentifier'), plist(app, 'CFBundleExecutable')]);
-        if (v !== version || !id || id !== own || !exe || /[\\/\x00-\x1f]|^\.\.?$/.test(exe)) throw new Error('更新包和这个应用对不上');
+        if (v !== version || !id || id !== own || !exe || /[\\/\x00-\x1f]|^\.\.?$/.test(exe)) throw wrong();
         const binary = path.join(app, 'Contents', 'MacOS', exe);
-        if (!fs.lstatSync(binary).isFile() || !fs.realpathSync(binary).startsWith(fs.realpathSync(app) + path.sep)) throw new Error('更新包和这个应用对不上');
+        if (!fs.lstatSync(binary).isFile() || !fs.realpathSync(binary).startsWith(fs.realpathSync(app) + path.sep)) throw wrong();
         fs.accessSync(binary, fs.constants.X_OK);
         await genuine(app); return app;
       } catch (e) { fs.rmSync(dir, { recursive: true, force: true }); throw e; }
@@ -105,12 +105,12 @@ export function createMac(o: MacOptions) {
       const old = bundle.endsWith('.app') && path.dirname(backup) === path.dirname(bundle) && name.startsWith(prefix) && /^[a-f0-9]{24}$/.test(name.slice(prefix.length)) && fs.existsSync(backup) ? backup : '';
       if (handed && status === 'pending') return { done: false }; // the script is waiting for this very process
       const over = o.version === await installed() && await genuine(o.bundle).then(() => true, () => false);
-      if (!over && old && !FAILED.includes(status)) return { done: false, warning: '上次更新还没有确认完成，旧版本的备份还留着' };
+      if (!over && old && !FAILED.includes(status)) return { done: false, warning: '上次更新还没收尾，重新打开小屋再试' };
       if (over && old) await fs.promises.rm(old, { recursive: true, force: true });
       for (const f of [receiptFile, statusFile]) fs.rmSync(f, { force: true });
       for (const n of fs.readdirSync(o.dir)) if (/^staged-|\.zip(\.part)?$|^install\.sh$/.test(n)) await fs.promises.rm(path.join(o.dir, n), { recursive: true, force: true });
       if (wanted === o.version && over) return { done: true };
-      return { done: false, ...((!wanted || compareVersions(o.version, wanted) < 0) && { warning: '上次更新没有装上，现在还是原来的版本' }) };
+      return { done: false, ...((!wanted || compareVersions(o.version, wanted) < 0) && { warning: '上次更新没有装上，可以再检查一次更新' }) };
     },
   };
 }

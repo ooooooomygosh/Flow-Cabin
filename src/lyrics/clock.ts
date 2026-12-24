@@ -45,6 +45,5 @@ export function watchLine(fn: () => void): () => void {
   if (subs.size === 1) { const a = onClock(check), b = lyrics.subscribe((s, p) => { if (s.data !== p.data || s.status !== p.status || s.offset !== p.offset) check(); }); stop = () => { a(); b(); clearTimeout(timer); timer = undefined; }; check(); }
   return () => { subs.delete(fn); if (!subs.size) { stop?.(); stop = undefined; now = NONE; of = null; } };
 }
-export const activeLine = (): Active => { if (!subs.size) { check(); } return now; };
 const snapshot = () => now;
 export const useActive = (): Active => useSyncExternalStore(watchLine, snapshot, snapshot);

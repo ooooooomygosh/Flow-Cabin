@@ -7,16 +7,16 @@ import { LARGEST, SMALLEST, UNDER, USUAL } from '../../src/mini/shape.ts';
 
 const INK = '#171614', TEXT = '#ece4d4', STRIP = 46;
 const MAIN: Limits = { width: 1360, height: 850, minWidth: 1000, minHeight: 660 };
-const MINI: Limits = { width: USUAL.w, height: USUAL.h, minWidth: SMALLEST.w, minHeight: SMALLEST.h, maxWidth: LARGEST.w, maxHeight: LARGEST.h }, CORNER = { right: 48, bottom: -UNDER.card };
+const MINI: Limits = { width: USUAL.w, height: USUAL.h, minWidth: SMALLEST.w, minHeight: SMALLEST.h, maxWidth: LARGEST.w, maxHeight: LARGEST.h }, CORNER = { right: 64 + USUAL.card.x + USUAL.card.w - USUAL.w, bottom: -UNDER.card };
 /** Paws stand on the floor of the screen, and then the place of the card lies below it. */
-const HANG: Hang = { side: .6, top: .3, bottom: UNDER.paws };
+const HANG: Hang = { side: .5, top: .3, bottom: UNDER.paws };
 const mac = process.platform === 'darwin';
 
 export interface WindowOptions {
   session: Session; origin: string; state: State;
   /** Smoke test: windows are made and never shown. */
   hidden: boolean;
-  closeToTray(): boolean; quitting(): boolean; quit(): void; miniChanged(): void; emit(to: WebContents, name: string, value: unknown): void; log(m: string): void;
+  closeToTray(): boolean; quitting(): boolean; quit(): void; miniChanged(): void; /** Whether anybody can see the animals now. */ miniSeen(seen: boolean): void; emit(to: WebContents, name: string, value: unknown): void; log(m: string): void;
 }
 
 export function createWindows(o: WindowOptions) {
@@ -38,7 +38,7 @@ export function createWindows(o: WindowOptions) {
     const stay = (e: { preventDefault(): void; url: string }) => { if (!e.url.startsWith(`${o.origin}/`)) e.preventDefault(); };
     c.on('will-navigate', stay); c.on('will-frame-navigate', (e) => { if (!e.isMainFrame) e.preventDefault(); }); c.on('will-redirect', stay); c.on('will-attach-webview', (e) => e.preventDefault());
     // macOS sends show and hide when other windows cover this one completely, so this also saves drawing behind them.
-    let seen = true; const tell = () => { if (!w.isDestroyed()) o.emit(c, 'visible', (seen = w.isVisible() && !w.isMinimized() && !locked)); };
+    let seen = true; const tell = () => { if (w.isDestroyed()) return; o.emit(c, 'visible', (seen = w.isVisible() && !w.isMinimized() && !locked)); if (view === 'mini') o.miniSeen(seen); };
     for (const e of ['show', 'hide', 'minimize', 'restore'] as const) w.on(e as 'show', () => setImmediate(tell));
     tells.add(tell); w.on('closed', () => tells.delete(tell));
     // A page that starts over while nobody looks believes it can be seen.
@@ -92,8 +92,8 @@ export function createWindows(o: WindowOptions) {
   function placeMini(p: { x?: unknown; y?: unknown; width?: unknown; height?: unknown }): void {
     const w = mini; if (!w || w.isDestroyed() || !p || typeof p !== 'object') return; const b = w.getBounds();
     if (num(p.width) && num(p.height)) { const width = Math.round(Math.min(MINI.maxWidth!, Math.max(MINI.minWidth, p.width))), height = Math.round(Math.min(MINI.maxHeight!, Math.max(MINI.minHeight, p.height))); if (width !== b.width || height !== b.height) w.setBounds(fit({ x: Math.round(b.x + (b.width - width) / 2), y: b.y + b.height - height, width, height }, areas(), MINI, CORNER, HANG)); return; }
-    if (!num(p.x) || !num(p.y)) return; const mid = { x: Math.round(p.x + b.width / 2), y: Math.round(p.y + b.height / 2) }, a = screen.getDisplayNearestPoint(mid).bounds;
-    w.setBounds({ x: Math.round(Math.min(a.x + a.width - b.width * (1 - HANG.side), Math.max(a.x - b.width * HANG.side, p.x))), y: Math.round(Math.min(a.y + a.height - 60, Math.max(a.y - b.height * HANG.top, p.y))), width: b.width, height: b.height });
+    if (!num(p.x) || !num(p.y)) return; const mid = { x: Math.round(p.x + b.width / 2), y: Math.round(p.y + b.height / 2) }, { bounds: a, workArea: r } = screen.getDisplayNearestPoint(mid);
+    w.setBounds({ x: Math.round(Math.min(r.x + r.width - b.width * (1 - HANG.side), Math.max(r.x - b.width * HANG.side, p.x))), y: Math.round(Math.min(a.y + a.height - 60, Math.max(a.y - b.height * HANG.top, p.y))), width: b.width, height: b.height });
   }
   /** Presses go through where there is nothing. On Linux the pointer cannot be asked for everywhere, so there the window stays solid. */
   const passMini = (on: boolean): void => { if (mini && !mini.isDestroyed() && process.platform !== 'linux') mini.setIgnoreMouseEvents(on); };
@@ -113,7 +113,7 @@ export function createWindows(o: WindowOptions) {
     w.on('resize', keep); w.on('move', keep); follow(w);
     // Kept in memory while closed, so it opens at once the next time.
     w.on('close', (e) => { if (!o.quitting()) { e.preventDefault(); showMini(false); } });
-    w.on('closed', () => { if (mini === w) mini = null; });
+    w.on('closed', () => { if (mini === w) { mini = null; o.miniSeen(false); } });
     w.webContents.on('render-process-gone', () => { if (o.quitting() || w.isDestroyed()) return; w.destroy(); wantMini = false; o.miniChanged(); });
     return w;
   }

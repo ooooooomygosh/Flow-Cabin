@@ -23,13 +23,10 @@ export function share(n: number, cols: number): Rows {
   const m = Math.min(n, cols * 3); if (m === 1) return [0, 1, 0];
   const k = Math.floor(m / 3), r = m % 3; return [k + (r > 0 ? 1 : 0), k + (r > 1 ? 1 : 0), k];
 }
-/** All hangings of the wall. `light`: the last few gather under the lamps. `rows`: what was looked for is read like a page, the top ledge first, and every group begins on a ledge of its own. `sign`: the middle ledge is taken by a sign. */
-export function hang(groups: number[], w: Wall, how: 'light' | 'rows' | 'sign' = 'light'): Page[] {
-  const count = groups.reduce((a, b) => a + b, 0), out: Page[] = [], cols = w.cols; if (!count) return [{ from: 0, rows: [0, 0, 0] }];
-  if (how === 'light') { for (let i = 0; i < count; i += cols * 3) out.push({ from: i, rows: share(count - i, cols) }); return out; }
-  const ledges = groups.flatMap((g) => Array.from({ length: Math.ceil(g / cols) }, (_, i) => Math.min(cols, g - i * cols))), per = how === 'sign' ? 2 : 3;
-  for (let i = 0, from = 0; i < ledges.length; i += per) { const [a, b = 0, c = 0] = ledges.slice(i, i + per); out.push({ from, rows: how === 'sign' ? [a, 0, b] : [a, b, c] }); from += a + b + c; }
-  return out;
+/** All hangings of the wall. The last few gather under the lamps. `sign`: the middle ledge is taken by a sign, and what there is stands above and below it. */
+export function hang(count: number, w: Wall, sign = false): Page[] {
+  const out: Page[] = [], per = w.cols * (sign ? 2 : 3); if (!count) return [{ from: 0, rows: [0, 0, 0] }];
+  for (let i = 0; i < count; i += per) { const n = Math.min(per, count - i), top = Math.min(n, w.cols); out.push({ from: i, rows: sign ? [top, 0, n - top] : share(n, w.cols) }); } return out;
 }
 export const holds = (p: Page): number => p.rows[0] + p.rows[1] + p.rows[2];
 /** Seats in reading order. Every row stands under its lamp as far as the ledge allows. */
@@ -55,6 +52,12 @@ export function step(key: string, at: number, page: number, pages: Page[], w: Wa
 }
 /** The page holding a place in the list. */
 export function pageOf(i: number, pages: Page[]): number { let n = pages.length - 1; while (n > 0 && pages[n].from > i) n--; return n; }
+
+/** Under the lowest ledge: the two words that are always on the strip, 随便放一张, the two arrows and the figures between them, and the air between paper and arrows. Where a panel leaves too little of the shelf the third word goes first, then the figures. */
+const WORDS = 224, ANY = 132, ARROWS = 76, COUNT = 62, AIR = 24;
+export function below(w: Wall, pages: number): { any: boolean; count: boolean } { const free = w.right - w.left - WORDS - (pages > 1 ? ARROWS + AIR : 0); return { any: free >= ANY + (pages > 1 ? COUNT : 0), count: free >= COUNT }; }
+/** Names side by side, each at its own place and not before the left edge of the picture, nor on the one before it. */
+export function apart(at: { x: number; w: number }[], left: number): number[] { let from = left + 12; return at.map(({ x, w }) => { const l = Math.max(x, from); from = l + w + 8; return l; }); }
 
 /** How much of the lamp reaches this place on the wall, 0…1. */
 export const glow = (x: number): number => Math.exp(-(((x - LAMP) / 260) ** 2));

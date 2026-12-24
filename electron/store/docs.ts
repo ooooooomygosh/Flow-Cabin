@@ -92,7 +92,7 @@ export function createDocs(dir: string, log: (m: string) => void = () => {}, mor
     async replace(next: Docs): Promise<void> {
       for (let w; (w = [...slots.values()].flatMap((s) => s.writing ?? [])).length;) await Promise.allSettled(w);
       // From here on nothing waits for anything, so no save can come in between.
-      const ready: [key: string, tmp: string][] = [], undo: (() => void)[] = [], away: string[] = [];
+      const ready: [key: string, tmp: string][] = [], undo: (() => void)[] = [], away: string[] = [], gone = [...names()].filter((key) => !(key in next));
       try {
         for (const [key, value] of Object.entries(next)) if (goodKey(key)) { const tmp = tmpName(key); writeBeside(tmp, JSON.stringify(value)); ready.push([key, tmp]); }
         for (const [key, tmp] of ready) {
@@ -100,7 +100,7 @@ export function createDocs(dir: string, log: (m: string) => void = () => {}, mor
           if (fs.existsSync(file)) { rename(file, `${file}.bak`); undo.push(() => rename(`${file}.bak`, file)); } else undo.push(() => fs.rmSync(file, { force: true }));
           rename(tmp, file);
         }
-        for (const key of names()) if (!(key in next)) for (const file of [`${fileOf(key)}.bak`, fileOf(key)]) if (fs.existsSync(file)) { const tmp = tmpName(key); rename(file, tmp); away.push(tmp); undo.push(() => rename(tmp, file)); }
+        for (const key of gone) for (const file of [`${fileOf(key)}.bak`, fileOf(key)]) if (fs.existsSync(file)) { const tmp = tmpName(key); rename(file, tmp); away.push(tmp); undo.push(() => rename(tmp, file)); }
       } catch (e) {
         for (const back of undo.reverse()) try { back(); } catch (x) { log(`restore, going back: ${(x as Error).message}`); }
         for (const [, tmp] of ready) discard(tmp);
@@ -108,7 +108,7 @@ export function createDocs(dir: string, log: (m: string) => void = () => {}, mor
       }
       for (const tmp of away) discard(tmp);
       slots.clear(); held.clear(); frozen = true;
-      for (const [key, value] of Object.entries(next)) for (const l of listeners) l(key, value);
+      for (const key of [...Object.keys(next), ...gone]) for (const l of listeners) l(key, next[key]);
     },
     keys(): string[] { try { return fs.readdirSync(dir).map((n) => /^(.+)\.json$/.exec(n)?.[1]).filter(goodKey); } catch { return []; } },
     onSave(cb: (key: string, value: unknown) => void): void { listeners.add(cb); },

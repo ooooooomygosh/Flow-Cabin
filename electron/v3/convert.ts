@@ -1,5 +1,6 @@
 // Version 3 → version 4. Pure: takes what was read, returns documents, touches nothing.
 import type { Album, SourceId, Track } from '../../src/shared/types.ts';
+import type { PlayerDoc } from '../../src/player/keep.ts';
 import { emptyMonth, monthOf, dayOf, putFocus, putPlay, readMonth, type MonthDoc } from '../../src/days/model.ts';
 import { hash16 } from '../library/tags.ts';
 import { splitArtists } from '../library/names.ts';
@@ -10,6 +11,8 @@ export interface V3Data {
   items?: unknown; likes?: unknown; focus?: unknown; plays?: unknown; journal?: unknown; letters?: unknown;
   /** The focus corner, one per account: notes, tasks, and sessions from before `focus` was kept. */
   desk?: unknown;
+  /** What was on, and what waited behind it. */
+  deck?: unknown; queue?: unknown;
 }
 export interface V3Names { title: string; artist: string; year?: number }
 export interface V3Import {
@@ -17,6 +20,8 @@ export interface V3Import {
   months: Record<string, MonthDoc>;
   /** Albums that only had a name. They are looked up by it when they are opened (find.ts). */
   names: Record<string, V3Names>;
+  /** The song that was on, at the second it stopped. */
+  player?: Pick<PlayerDoc, 'queue' | 'index' | 'time' | 'from'>;
 }
 /** Stores a picture and returns its address. */
 export interface Art { inline(data: Buffer): Promise<string | undefined>; local(id: string): Promise<string | undefined> }
@@ -66,6 +71,14 @@ export async function convertV3(data: V3Data, art: Art, months: Record<string, u
   for (const l of list(data.likes)) { const title = text(l.title); if (title) out.library.tracks.push({ ...find(text(l.id, 80), num(l.index), title, text(l.artist)), at: num(l.at) }); }
   const seen = new Set<string>(); out.library.tracks = out.library.tracks.sort((a, b) => b.at - a.at).filter((t) => !seen.has(t.id) && seen.add(t.id));
   out.library.albums.sort((a, b) => b.at - a.at);
+
+  const deck = obj(data.deck), on = songs.get(text(deck.id, 80)) ?? [], index = Math.trunc(num(deck.index)), t = on[index];
+  if (t) {
+    // Single songs waited right behind the one that was on, whole records behind its record.
+    const ids = obj(data.queue).ids, waits = (Array.isArray(ids) ? ids : []).map((e) => /^(?:track:(\d+):)?(.+)$/.exec(text(e, 100)));
+    const single = waits.flatMap((m) => (m?.[1] ? songs.get(m[2])?.[Number(m[1])] ?? [] : [])), whole = waits.flatMap((m) => (m && !m[1] ? songs.get(m[2]) ?? [] : [])), own = out.library.playlists.find((p) => p.tracks === on);
+    out.player = { queue: [...on.slice(0, index + 1), ...single, ...on.slice(index + 1), ...whole], index, time: num(deck.position), from: own ? { kind: 'playlist', id: own.id, title: own.title } : t.albumId ? { kind: 'album', id: t.albumId, title: t.album! } : null };
+  }
 
   // The diary. The old log cut a song at every pause; the pieces are put together again.
   const month = (at: number, fn: (d: MonthDoc) => MonthDoc) => { const m = monthOf(dayOf(at)); out.months[m] = fn(out.months[m] ?? (months[`days-${m}`] ? readMonth(months[`days-${m}`]) : emptyMonth())); };

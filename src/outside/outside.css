@@ -1,21 +1,27 @@
 /* The strokes that say how much. */
 .marks { display: block; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; overflow: visible; } .marks g { transition: opacity var(--fast); } .marks .full { fill: currentColor; stroke: none; }
-.scale { padding: 5px 0; cursor: pointer; touch-action: none; }
 
-/* The hour and the weather: a small print glued on a slip. */
-.sky { width: 236px; padding: 8px 8px 12px; font-size: 13px; line-height: 20px; }
-.sky .day { position: relative; cursor: grab; touch-action: none; } .sky .day.drag { cursor: grabbing; } .sky .day canvas { display: block; box-shadow: 0 0 0 1px rgba(43, 35, 28, .22); }
-.sky .orb { position: absolute; left: 0; top: 0; width: 20px; height: 20px; } .sky .orb svg { display: block; overflow: visible; transition: transform var(--fast) var(--ease); } .sky .day:hover .orb svg, .sky .day.drag .orb svg { transform: scale(1.16); }
-.sky .sun { fill: #fdeec8; } .sky .moon { fill: #f6ebcf; } .sky .orb svg > * { stroke: rgba(43, 35, 28, .28); stroke-width: .8; }
-.sky .real { position: absolute; left: -.5px; bottom: -4px; width: 1.5px; height: 9px; background: var(--mark); }
-.sky .when { display: flex; align-items: baseline; gap: 9px; padding: 9px 4px 7px; } .sky .when time { font: 700 22px/28px var(--serif); } .sky .when span { color: var(--pen-2); font-size: 12px; } .sky .when .say { margin-left: auto; font-size: 12px; color: var(--mark); }
-.sky .air { border-top: 1px solid var(--rule); margin: 0 4px; padding-top: 7px; } .sky .air > div { display: flex; align-items: center; justify-content: space-between; color: var(--pen); height: 27px; }
-.sky .air .say { font: 700 15px/27px var(--serif); padding: 0 16px 0 0; color: var(--pen-3); } .sky .air .on .say, .sky .air .say:hover { color: var(--pen); }
+/* The sign at the end of the strip. */
+.glyph { display: block; flex: none; fill: none; stroke: currentColor; stroke-width: 1.25; stroke-linecap: round; stroke-linejoin: round; } .glyph .full { fill: currentColor; stroke: none; }
+.sign { display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 8px; font: 400 12.5px/32px var(--sans); color: var(--text-2); white-space: nowrap; transition: color var(--fast); -webkit-app-region: no-drag; } .sign:hover, .sign.on { color: var(--text); }
 
-/* Kept evenings: a page of stamps. */
-.evenings { display: grid; grid-template-columns: repeat(3, 84px); gap: 12px 14px; padding: 16px 17px 13px; } .evenings li { position: relative; }
-.evenings .stamp { display: block; width: 84px; height: 62px; filter: drop-shadow(0 1px 1px rgba(43, 35, 28, .34)); transition: transform var(--fast) var(--ease); } .evenings .stamp:not(:disabled):hover { transform: translateY(-2px); } .evenings .stamp:not(:disabled):active { transform: none; } .evenings canvas { display: block; }
-.evenings .name { display: block; margin-top: 5px; text-align: center; font: 700 13px/20px var(--serif); color: var(--pen-2); } .evenings .on .name { color: var(--mark); } .evenings li:hover .name { color: var(--pen); } .evenings .on:hover .name { color: var(--mark); }
-.evenings input { display: block; width: 100%; height: 20px; margin-top: 5px; text-align: center; font: 700 13px/20px var(--serif); border-radius: 0; box-shadow: 0 1px var(--mark); } .evenings input::selection { background: rgba(138, 106, 60, .28); color: inherit; }
-.evenings .ib { position: absolute; right: 5px; top: 5px; width: 20px; height: 20px; border-radius: 2px; background: #fbf4e6; color: #2b231c; opacity: 0; transition: opacity var(--fast); } .evenings .ib:hover { background: #fff; color: #2b231c; } .evenings li:hover .ib, .evenings .ib:focus-visible { opacity: 1; }
-.evenings .empty .stamp { filter: none; display: grid; place-items: center; border: 1px dashed var(--pen-3); color: var(--pen-2); border-radius: 1px; transition: color var(--fast), border-color var(--fast); } .evenings .empty .stamp:not(:disabled):hover { color: var(--pen); border-color: var(--pen-2); transform: none; } .evenings .empty .stamp:disabled + .name { opacity: .36; }
+/* The column it opens (.panel in src/app/app.css). One column, hairlines. */
+.outside { flex: 1; min-height: 0; overflow: auto; scrollbar-width: none; padding: 18px 22px 0; color: var(--text); font-size: 13px; line-height: 20px; } .outside:focus { outline: none; }
+.outside header { position: relative; min-height: 50px; padding-right: 108px; } .outside header .ib { position: absolute; right: -8px; top: 0; } .outside .town { display: block; max-width: 100%; font: 700 20px/28px var(--serif); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: color var(--fast); } .outside .town:hover { color: var(--gold); }
+.outside header p { color: var(--text-2); } .outside header small { font-size: 12px; margin-left: 9px; color: var(--text-3); } .outside header b { position: absolute; right: 38px; top: -4px; font: 400 32px/40px var(--serif); }
+.outside .say { color: var(--text-2); transition: color var(--fast); } .outside .say:not(:disabled):hover { color: var(--gold); }
+
+.arc { position: relative; margin-top: 12px; touch-action: none; } .arc.free { cursor: grab; } .arc.drag { cursor: grabbing; } .arc svg { display: block; width: 100%; height: auto; overflow: visible; fill: none; stroke-width: 1; stroke-linecap: round; stroke-linejoin: round; }
+.arc .floor { stroke: var(--line-2); } .arc .dark { stroke: rgba(236, 226, 205, .24); } .arc .bright { stroke: rgba(223, 192, 138, .75); } .arc .mark { stroke: rgba(223, 192, 138, .75); } .arc .real { stroke: var(--text-3); }
+.arc .hole { fill: var(--ink-1); } .arc .sun { fill: var(--gold); } .arc .moon { fill: #f1e7d0; } .arc .new { fill: rgba(236, 226, 205, .12); } .arc.free .orb { transition: none; } .arc.free:hover .hole { stroke: var(--line-2); } .arc.drag .hole { stroke: var(--gold); }
+.outside .times { display: grid; grid-template-columns: 1fr auto 1fr; font-size: 12px; line-height: 18px; color: var(--text-3); margin-top: 1px; } .outside .times time { color: var(--text); } .outside .times span:last-child { text-align: right; }
+.outside .follow { display: flex; align-items: center; justify-content: space-between; height: 44px; margin-top: 6px; }
+.outside .kinds { display: flex; justify-content: space-between; margin: 0 0 13px; } .outside .kinds button { position: relative; color: var(--text-3); line-height: 24px; transition: color var(--fast); } .outside .kinds button::before { content: ''; position: absolute; inset: -3px -4px; } .outside .kinds button:hover { color: var(--text); } .outside .kinds [aria-checked='true'] { color: var(--text); box-shadow: 0 1px var(--gold); }
+
+.outside .sounds { border-top: 1px solid var(--line); padding: 11px 0 9px; } .outside .rows { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 20px; } .outside .rows > div { display: grid; grid-template-columns: 46px 1fr; align-items: center; height: 27px; } .outside .rows span { color: var(--text-2); font-size: 12px; white-space: nowrap; }
+.outside .rows .sl { min-width: 0; } .outside .rows .sl s { height: 9px; } .outside .rows .sl s::after { width: 9px; height: 9px; right: -4.5px; } .outside .rows .sl b { background: rgba(236, 228, 212, .72); } .outside .rows .sl:is(:hover, .drag) b { background: var(--gold); } .outside .silent .sl:not(:hover, .drag) :is(b, s) { opacity: .5; }
+.outside .sounds > .say { display: block; margin-top: 5px; font-size: 12px; color: var(--text-3); } .outside .sounds > .none { visibility: hidden; }
+.outside footer { display: flex; justify-content: space-between; border-top: 1px solid var(--line); min-height: 50px; align-items: center; } .outside footer .btn { height: 30px; font-size: 13px; } .outside footer span { color: var(--text-2); }
+
+.outside .towns { position: relative; min-height: 50px; } .outside .towns input { width: 100%; height: 32px; padding-right: 48px; font: 400 18px/30px var(--serif); border-bottom: 1px solid var(--line-2); caret-color: var(--gold); } .outside .towns input:focus-visible { outline: none; border-color: var(--gold); } .outside .towns > .say { position: absolute; right: 0; top: 6px; }
+.outside .towns li { position: relative; display: flex; align-items: baseline; gap: 10px; height: 32px; line-height: 32px; margin: 0 -22px; padding: 0 22px; cursor: pointer; } .outside .towns li span { flex: none; max-width: 60%; } .outside .towns li small { flex: 1; font-size: 12px; color: var(--text-3); } .outside .towns li.now { background: rgba(236, 226, 205, .06); } .outside .towns ul:not(:empty) { padding: 6px 0 2px; } .outside .towns > p { padding: 8px 0 0; color: var(--text-3); }

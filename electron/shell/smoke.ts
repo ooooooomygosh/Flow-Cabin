@@ -3,9 +3,10 @@ import { app } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import { monitorEventLoopDelay } from 'node:perf_hooks';
+import type { Keys } from './keys.ts';
 import type { Windows } from './windows.ts';
 
-export interface SmokeOptions { windows: Windows; daily(): void; dir: string; settled(): boolean; leave(): void }
+export interface SmokeOptions { windows: Windows; keys: Keys; daily(): void; dir: string; settled(): boolean; leave(): void }
 type Check = { name: string; ok: boolean; ms: number; got?: unknown };
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -45,6 +46,7 @@ const PAGE: Record<string, string> = {
   'app.update': `cabin.app.update.state().then(async (s) => s.status === 'idle' && (await cabin.app.update.check()).message)`,
   'app.update.install': `cabin.app.update.install().then(() => true)`,
   'app.openExternal and notify': `(cabin.app.openExternal('https://github.com'), cabin.app.notify('a', 'b'), true)`,
+  'showData': `(cabin.showData(), true)`,
   'fonts load': `document.fonts.ready.then(() => [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family).join() || 'none asked for')`,
   'files outside dist stay closed': `Promise.all(['/../package.json', '/%2e%2e/package.json', '/..%2fpackage.json', '/%2e%2e%5cpackage.json', '/dist-electron/main.cjs'].map((p) => fetch('cabin://app' + p).then((r) => r.status))).then((l) => l.every((s) => s === 404) && l)`,
   'unknown media is a 404': `fetch('cabin://media/0123456789abcdef').then((r) => r.status === 404)`,
@@ -80,7 +82,7 @@ export async function runSmoke(o: SmokeOptions): Promise<void> {
     await check('the page mounts', () => until('the page', () => c.executeJavaScript(`(document.getElementById('root')?.childElementCount ?? 0) > 0 && document.getElementById('root').innerText.trim().length`)));
     await check('app.ready arrives', () => until('app.ready', o.settled));
     await check('headers', async () => { const r = await c.executeJavaScript(`fetch('cabin://app/index.html').then((r) => [r.status, r.headers.get('content-type'), r.headers.get('content-security-policy')])`) as [number, string, string]; return r[0] === 200 && r[2]?.includes("default-src 'self'") && r; });
-    await check('the house stands there, lit', () => painted('the house', w));
+    await check('the first picture stands there', () => painted('the first picture', w));
     for (const [name, code] of Object.entries(PAGE)) { await check(name, () => c.executeJavaScript(code, true)); if (name === 'store.save') o.daily(); }
     pauses.disable(); // the pictures below are encoded in this process and would count
 
@@ -104,6 +106,17 @@ export async function runSmoke(o: SmokeOptions): Promise<void> {
       const m = o.windows.mini()!, p = m.webContents.executeJavaScript(`new Promise((ok) => { new BroadcastChannel('smoke').onmessage = (e) => ok(e.data); })`) as Promise<string>;
       await wait(100); await c.executeJavaScript(`new BroadcastChannel('smoke').postMessage('hello')`); return (await p) === 'hello';
     });
+    await check('the animals hear the keys', async () => {
+      const m = o.windows.mini()!, p = m.webContents.executeJavaScript(`new Promise((ok) => { const off = cabin.window.onKeys((n) => { off(); ok([n.keys, n.clicks].join()); }); })`) as Promise<string>;
+      await wait(100); m.webContents.send('cabin:event', 'keys', '{"keys":2,"clicks":1}'); return (await p) === '2,1';
+    });
+    // Only whether there is something that can count. What it counts meanwhile is not looked at.
+    await check('something counts the keys', async () => {
+      if (o.keys.counting()) return false; // nobody sees the animals here
+      o.keys.want(true); const name = await until('the counter', o.keys.counting, 18_000).catch(() => ''); o.keys.want(false);
+      process.stdout.write(`smoke: keys are counted by ${name || 'nobody'}\n`);
+      return process.platform !== 'darwin' ? name || 'nobody' : name === 'native' || (!app.isPackaged && name); // elsewhere it may be missing, and then the animals do not type
+    });
     await check('a restore starts the page again', async () => {
       const gone = new Promise<void>((ok) => c.once('did-finish-load', () => ok()));
       await c.executeJavaScript(`(async () => { await cabin.store.save('smoke', { a: 2 }); const b = (await cabin.store.backups()).at(-1); await cabin.store.restore(b.id); })()`);
@@ -126,7 +139,18 @@ export async function runSmoke(o: SmokeOptions): Promise<void> {
     await check('its words are there', () => until('the words', () => text('唱到这一句')));
     await check('the picture of the room', () => shot(w, 'room.png'));
     await check('the evening is saved', async () => { await press('暂停'); await wait(900); return c.executeJavaScript(`cabin.store.load().then((d) => d.player.time > 1 && d.player.queue.length > 1 && d.been.last === 'listen' && [d.player.time, d.player.queue[d.player.index].title, d.been.last])`); });
-    await check('back to the house', async () => { await c.executeJavaScript(`document.querySelector('.strip button')?.click()`); await wait(600); return painted('the house', w); });
+    // And an afternoon of work: the word 专注 leads to a place, one press begins, the search lies over it and takes nobody away.
+    const word = (name: string) => c.executeJavaScript(`(() => { const b = [...document.querySelectorAll('.strip nav button')].find((x) => x.textContent.includes('${name}')); b?.click(); return !!b; })()`), slip = (sel: string) => c.executeJavaScript(`document.querySelector('.desk-slip ${sel}')?.textContent ?? ''`) as Promise<string>;
+    await check('a place to work', async () => { await word('专注'); await until('the slip', async () => (await slip('.do')) === '开始'); return painted('the place', w); });
+    await check('one press begins', async () => {
+      await c.executeJavaScript(`document.querySelector('.desk-slip .do').click()`); // at the desk the flip clock in the painting counts, the slip has only the words
+      await until('it runs', () => c.executeJavaScript(`!!document.querySelector('.desk-slip.runs') && [...document.querySelectorAll('.desk-slip button')].map((b) => b.textContent).join() === '暂停,结束'`));
+      return until('it is saved', () => c.executeJavaScript(`cabin.store.load().then((d) => { const f = d.focus, age = f ? Date.now() - f.startedAt : -1; return f?.mode === 'focus' && f.pausedAt == null && age >= 0 && age < 30000 && { length: f.length, age }; })`));
+    });
+    await check('the search opens where one is', async () => {
+      await c.executeJavaScript(`document.querySelector('.strip [aria-label="搜索"]').click()`); await until('its field', () => c.executeJavaScript(`document.activeElement?.tagName === 'INPUT' && !!document.querySelector('.desk-slip')`));
+      await until('the panel is there', () => c.executeJavaScript(`(() => { let e = document.activeElement, o = 1; while (e && e.nodeType === 1) { o *= +getComputedStyle(e).opacity; e = e.parentElement; } return o > .98; })()`)); await wait(120); await shot(w, 'search.png'); await c.executeJavaScript(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })), true`); return until('it is gone', () => c.executeJavaScript(`document.activeElement?.tagName !== 'INPUT'`));
+    });
     await check('nothing was shown', () => o.windows.all().every((x) => !x.isVisible()));
     await wait(Number(process.env.CABIN_SMOKE_WAIT) || 2500);
     await check('picture', () => shot(w, 'main.png'));

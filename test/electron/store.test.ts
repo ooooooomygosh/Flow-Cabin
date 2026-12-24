@@ -23,7 +23,7 @@ test('the last of many quick saves wins, and nothing half-written stays', async 
 
 test('a synchronous save beats one that is still being written', async (t) => {
   const dir = temp(t), docs = createDocs(dir), slow = docs.save('a', '{"v":1}'); docs.saveSync('a', '{"v":2}'); assert.deepEqual(on(dir, 'a'), { v: 2 }); await slow; assert.deepEqual(on(dir, 'a'), { v: 2 });
-  void docs.save('b', '{"v":3}'); docs.flushSync(); assert.deepEqual(on(dir, 'b'), { v: 3 }); await new Promise((r) => setTimeout(r, 50)); assert.deepEqual(on(dir, 'b'), { v: 3 }); assert.ok(!fs.readdirSync(dir).some((f) => f.endsWith('.tmp')));
+  const late = docs.save('b', '{"v":3}'); docs.flushSync(); assert.deepEqual(on(dir, 'b'), { v: 3 }); await late; assert.deepEqual(on(dir, 'b'), { v: 3 }); assert.ok(!fs.readdirSync(dir).some((f) => f.endsWith('.tmp')));
 });
 
 test('a damaged file falls back to the copy before it', async (t) => {
@@ -43,7 +43,7 @@ test('one backup a day, fourteen kept, and one before every restore', async (t) 
   assert.deepEqual(on(dir, 'a'), { day: 14 }); assert.ok(!fs.existsSync(path.join(dir, 'extra.json')), 'what was not there then is gone');
   await docs.save('a', '{"day":"stale"}'); docs.saveSync('a', '{"day":"stale"}'); assert.deepEqual(on(dir, 'a'), { day: 14 }, 'the page that still holds old values cannot write them back');
   docs.load(); await docs.save('a', '{"day":"new"}'); assert.deepEqual(on(dir, 'a'), { day: 'new' });
-  const before = backups.list().find((b) => b.reason === 'before-restore')!; assert.deepEqual(backups.read(before.id).docs, { a: { day: 19 }, extra: { x: 1 } }); assert.throws(() => backups.read('../../etc/passwd'), /找不到/);
+  const before = backups.list().find((b) => b.reason === 'before-restore')!; assert.deepEqual(backups.read(before.id).docs, { a: { day: 19 }, extra: { x: 1 } }); assert.throws(() => backups.read('../../etc/passwd'), /已经不在了/);
 });
 
 test('an exported file comes back, others are turned away in plain words', () => {
@@ -64,6 +64,10 @@ test('a restore that fails changes nothing, and saving goes on', unless, async (
   await docs.save('a', '{"now":2}'); assert.deepEqual(on(dir, 'a'), { now: 2 });
   // Another one fails while it takes away what the backup does not have.
   fs.rmSync(path.join(dir, 'c.json.bak'), { recursive: true }); await docs.replace({ a: { old: 1 } }); assert.deepEqual(docs.keys(), ['a']); assert.deepEqual(left(dir), []);
+});
+test('a restore is heard of, also for what it takes away', async (t) => {
+  const docs = createDocs(temp(t)), heard: Record<string, unknown> = {}; await docs.save('pets', '{"typeAlong":false}'); await docs.save('a', '{"now":1}'); docs.onSave((key, value) => { heard[key] = value; assert.deepEqual(docs.get(key), value); });
+  await docs.replace({ a: { old: 1 }, b: {} }); assert.deepEqual(heard, { a: { old: 1 }, b: {}, pets: undefined });
 });
 test('a restore waits for the save that is on its way', async (t) => {
   const dir = temp(t), docs = createDocs(dir), slow = docs.save('a', '{"now":1}'); await docs.replace({ a: { old: 1 } }); await slow; assert.deepEqual(on(dir, 'a'), { old: 1 });

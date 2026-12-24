@@ -1,5 +1,5 @@
 // Puts the desktop app together. Every part lives in its own file; this one only connects them.
-import { app, dialog, nativeImage, nativeTheme, net, Notification, protocol, session, shell, type WebContents, type WebFrameMain } from 'electron';
+import { app, dialog, nativeImage, nativeTheme, net, Notification, powerMonitor, protocol, session, shell, type WebContents, type WebFrameMain } from 'electron';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -13,12 +13,14 @@ import { createDocs, type Mishap } from '../store/docs.ts';
 import { readText, writeWhole } from '../store/files.ts';
 import { createUpdater } from '../update/index.ts';
 import { convertV3, type V3Data, type V3Names } from '../v3/convert.ts';
-import { readV3Backup, readV3Files } from '../v3/files.ts';
+import { readV3Backup, readV3Files, readV3Window } from '../v3/files.ts';
 import { createFinder, namesOnShelf } from '../v3/find.ts';
 import { forgetReader, readV3Page } from '../v3/page.ts';
 import { asText, diaryV3, writtenV3, type Diary, type Written } from '../v3/written.ts';
 import { createImageCache } from './images.ts';
 import { Json, serveIpc, type Caller, type Method } from './ipc.ts';
+import { createKeys, helpers } from './keys.ts';
+import { createSky } from './sky.ts';
 import { createLog } from './log.ts';
 import { createAwake } from './power.ts';
 import { createHandler, distDir, ORIGIN, SCHEME } from './protocol.ts';
@@ -53,7 +55,7 @@ let quitting = false, showMain = () => {};
 /** The lock is a file, and on a full disk nobody gets one. Only a cabin that is open already is a reason to leave. */
 const taken = () => ['SingletonLock', 'lockfile'].some((n) => { try { fs.lstatSync(path.join(data, n)); return true; } catch (e) { return (e as NodeJS.ErrnoException).code !== 'ENOENT'; } });
 if (!app.requestSingleInstanceLock() && taken()) app.quit();
-else { app.on('second-instance', () => showMain()); void app.whenReady().then(start).catch((e: Error) => { log(`start: ${e.stack}`); if (smoke) app.exit(1); else { dialog.showErrorBox('心流小屋没能打开', `${e.message}\n\n数据没有动过，可以重新打开再试。`); app.exit(1); } }); }
+else { app.on('second-instance', () => showMain()); void app.whenReady().then(start).catch((e: Error) => { log(`start: ${e.stack}`); if (smoke) app.exit(1); else { dialog.showErrorBox('心流小屋没能打开', '数据没有动过。重新打开再试一次，还不行就重启电脑。'); app.exit(1); } }); }
 
 /** The music folders have a document of their own, so they survive whatever happens to the library's index. */
 const rootsOf = (doc: unknown): string[] | undefined => { const l = (doc as { roots?: unknown } | null | undefined)?.roots; return Array.isArray(l) ? l.filter((r): r is string => typeof r === 'string') : undefined; };
@@ -72,7 +74,7 @@ async function start(): Promise<void> {
   const setting = (k: 'closeToTray' | 'keepAwake', or: boolean): boolean => { const v = (docs.get('settings') as Record<string, unknown> | undefined)?.[k]; return typeof v === 'boolean' ? v : or; };
   const isNew = !docs.keys().length;
   if (!isNew && state.get().version !== app.getVersion()) copy(() => backups.make('upgrade'));
-  state.set({ version: app.getVersion() });
+  state.set({ ...(!state.get().version && readV3Window(data)), version: app.getVersion() });
 
   const keep = (key: string, value: unknown) => docs.save(key, JSON.stringify(value)).catch((e: Error) => log(`${key}: ${e.message}`));
   const ids = (l: unknown): string[] => (Array.isArray(l) ? l.map((t) => String((t as Track | null)?.id ?? '')) : []);
@@ -93,7 +95,7 @@ async function start(): Promise<void> {
     log(`v3: ${out.library.albums.length} albums, ${out.library.tracks.length} songs, ${out.library.playlists.length} playlists, ${Object.keys(out.months).length} months`);
     const diary = diaryV3(old, have.diary as Diary | undefined), written = writtenV3(old, have['v3-written'] as Written | undefined);
     return {
-      ...(!again && { 'v3-import': out.library, ...(look !== undefined && { 'library-look': { ...look as object, v3: false } }) }), 'v3-names': { ...names(), ...out.names },
+      ...(out.player && !have.player && { player: out.player }), ...(!again && { 'v3-import': out.library, ...(look !== undefined && { 'library-look': { ...look as object, v3: false } }) }), 'v3-names': { ...names(), ...out.names },
       ...Object.fromEntries(Object.entries(out.months).map(([m, d]) => [`days-${m}`, d])), ...(Object.keys(diary).length && { diary }), ...(Object.keys(written).length && { 'v3-written': written }),
     };
   }
@@ -148,14 +150,22 @@ async function start(): Promise<void> {
   ses.setPermissionRequestHandler((_c, what, reply) => reply(harmless.has(what))); ses.setPermissionCheckHandler((_c, what, by, d) => harmless.has(what) || outputs(what, by, d)); ses.setDevicePermissionHandler(() => false);
   ses.on('will-download', (e, item) => { if (smoke || !/^(blob:|data:)/.test(item.getURL())) { e.preventDefault(); return; } item.setSaveDialogOptions({ defaultPath: path.join(app.getPath('downloads'), item.getFilename()) }); });
 
+  // The animals type along, as long as there is somebody to see it and nobody has told them not to (`typeAlong` in src/mini/shape.ts).
+  const keys = createKeys({
+    helpers: () => helpers({ platform: process.platform, native: app.isPackaged ? path.join(process.resourcesPath, 'native') : path.join(app.getAppPath(), process.platform === 'win32' ? 'electron' : 'dist-electron', 'native'), parent: process.pid }),
+    send: (p) => { const w = windows.mini(); if (w) toPage(w.webContents, 'keys', p); }, log,
+  });
+  let petSeen = false, asleep = false; const typeAlong = () => keys.want(petSeen && !asleep && (docs.get('pets') as { typeAlong?: unknown } | undefined)?.typeAlong !== false);
+  powerMonitor.on('suspend', () => { asleep = true; typeAlong(); }); powerMonitor.on('resume', () => { asleep = false; typeAlong(); });
+
   let tray: Tray | undefined;
-  const windows = createWindows({ session: ses, origin, state, hidden: smoke, closeToTray: () => setting('closeToTray', true), quitting: () => quitting, quit: () => app.quit(), miniChanged: () => tray?.refresh(), emit: toPage, log });
+  const windows = createWindows({ session: ses, origin, state, hidden: smoke, closeToTray: () => setting('closeToTray', true), quitting: () => quitting, quit: () => app.quit(), miniChanged: () => tray?.refresh(), miniSeen: (v) => { petSeen = v; typeAlong(); }, emit: toPage, log });
   page = () => windows.main()?.webContents; showMain = windows.showMain; app.on('activate', () => showMain());
 
   let now: NowPlaying | null = null; const awake = createAwake(), restful = () => awake(!smoke && setting('keepAwake', false) && !!now && (now.playing || !!now.focus));
   const command = (c: MediaCommand) => { if (c === 'show') showMain(); else if (c === 'mini') windows.showMini(!windows.miniOpen()); else toMain('command', c); };
   tray = createTray({ hidden: smoke, command, showMain: () => showMain(), settings: () => { showMain(); page()?.sendInputEvent({ type: 'keyDown', keyCode: ',', modifiers: ['meta'] }); }, toggleMini: () => windows.showMini(!windows.miniOpen()), miniOpen: windows.miniOpen, quit: () => app.quit(), dataDir: data, main: windows.main });
-  docs.onSave((key) => { if (key === 'settings') restful(); });
+  docs.onSave((key) => { if (key === 'settings') restful(); else if (key === 'pets') typeAlong(); });
 
   const updater = createUpdater({ version: app.getVersion(), dir: path.join(data, 'updates'), packaged: app.isPackaged && !smoke, bundle: path.resolve(process.execPath, '..', '..', '..'), portable: Boolean(process.env.PORTABLE_EXECUTABLE_DIR), fetch: (url, init) => net.fetch(url, init), changed: (s) => toMain('update', s), openExternal, quit: () => app.quit(), log });
 
@@ -173,6 +183,7 @@ async function start(): Promise<void> {
     const roots = await library.joined(rootsOf(b.docs.folders) ?? [], true) ?? library.roots;
     await backups.restore({ ...b, docs: { ...b.docs, folders: { roots } } }); if (roots !== library.roots) library.use(roots); startOver(b.photos?.length ? 60_000 : 200);
   };
+  const sky = createSky({ fetch: (url, init) => (smoke ? Promise.reject(new Error('no network in the smoke test')) : net.fetch(url, init)) });
   const str = (v: unknown): string => { if (typeof v !== 'string' || v.length > 4000) throw new TypeError('text expected'); return v; };
   const shelf = () => new Json(library.snapshot());
   const own = (t: Track) => (finder.knows(t.id) ? finder.track(t) : Promise.resolve(t));
@@ -194,6 +205,7 @@ async function start(): Promise<void> {
     'library.get': shelf, 'library.rescan': () => { library.scan(); return shelf(); },
     'library.addFolder': async () => { const paths = await ask.open({ title: '选择音乐文件夹', buttonLabel: '放上唱片架', properties: ['openDirectory', 'multiSelections'] }); if (!paths.length) return null; await library.add(paths); return shelf(); },
     'library.addDropped': async (_c: Caller, paths: string[]) => (await library.add(paths.map(str).filter((p) => path.isAbsolute(p))) ? shelf() : null),
+    'library.songsIn': (_c: Caller, paths: string[]) => library.songsIn(paths.map(str)),
     'library.removeFolder': (_c: Caller, dir: string) => { library.remove(str(dir)); return shelf(); },
     'library.moveFolder': async (_c: Caller, dir: string) => { const [to] = await ask.open({ title: `「${path.basename(str(dir))}」搬到哪里了`, buttonLabel: '就是这里', properties: ['openDirectory'] }); return to && await library.move(dir, to) ? shelf() : null; },
     'library.reveal': (_c: Caller, id: string) => { const f = library.file(str(id)); if (f && !smoke) shell.showItemInFolder(f.path); },
@@ -211,6 +223,7 @@ async function start(): Promise<void> {
     'window.maximize': (c: Caller) => { const w = windows.main(); if (w && !smoke && !c.mini) { if (w.isMaximized()) w.unmaximize(); else w.maximize(); } },
     'window.close': (c: Caller) => { if (c.mini) windows.showMini(false); else if (!smoke) windows.main()?.close(); },
     'window.show': () => showMain(),
+    'sky.now': (_c: Caller, p: { lat: number; lon: number }) => sky.now(p), 'sky.places': (_c: Caller, q: string) => sky.places(str(q)),
     'media.nowPlaying': (_c: Caller, n: NowPlaying | null) => { now = n && typeof n.title === 'string' ? n : null; tray?.update(now); restful(); },
 
     'app.openExternal': (_c: Caller, url: string) => { if (!smoke) openExternal(str(url)); },
@@ -219,7 +232,7 @@ async function start(): Promise<void> {
       if (typeof on === 'boolean') app.setLoginItemSettings({ openAtLogin: on }); return app.getLoginItemSettings().openAtLogin;
     },
     'app.ready': (c: Caller) => { if (c.mini) return; sayer.up(); if (settled) return; settled = true; void updater.ready(); setTimeout(() => library.scan(), smoke ? 0 : 1500); if (state.get().miniOpen) windows.showMini(true); },
-    'app.showWritten': () => { if (!smoke) void shell.openPath(letterbox); },
+    'app.showWritten': () => { if (!smoke) void shell.openPath(letterbox); }, 'app.showData': () => { if (!smoke) void shell.openPath(data); },
     'app.notify': (_c: Caller, title: string, body: string) => { if (smoke || !Notification.isSupported()) return; const n = new Notification({ title: str(title), body: str(body), silent: true }); n.on('click', () => showMain()); n.show(); }, // the page rings its own bell
     'update.state': () => updater.state(), 'update.check': () => updater.check(), 'update.install': () => updater.install(),
   } as unknown as Record<string, Method>;
@@ -234,11 +247,11 @@ async function start(): Promise<void> {
   // Quitting is never held up, or macOS would call off a logout. Every page saves synchronously while it closes (preload.ts),
   // and once the last window is gone the rest is written here.
   app.on('before-quit', () => { quitting = true; });
-  app.on('will-quit', () => { docs.flushSync(); library.closeSync(); daily(); state.write(); updater.stop(); awake(false); });
+  app.on('will-quit', () => { docs.flushSync(); library.closeSync(); daily(); state.write(); updater.stop(); awake(false); keys.want(false); });
   if (smoke) app.on('quit', () => process.exit(Number(process.exitCode) || 0));
 
   windows.openMain().on('query-session-end', () => { page()?.send('cabin:leave'); docs.flushSync(); state.write(); }); // Windows is shutting down and will not wait
   const daily = () => copy(() => backups.daily());
   setTimeout(daily, smoke ? 0 : 8000); setInterval(daily, 3600e3).unref();
-  if (smoke) await runSmoke({ windows, daily, dir: data, settled: () => settled, leave: () => app.quit() });
+  if (smoke) await runSmoke({ windows, keys, daily, dir: data, settled: () => settled, leave: () => app.quit() });
 }

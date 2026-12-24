@@ -95,6 +95,8 @@ export function clearUpcoming(): () => void { return deck.clearUpcoming(); }
 export function dress(coverOf: (t: Track) => string | undefined): void { deck.dress(coverOf); }
 export function toggle(): void { deck.toggle(); }
 export function play(): void { deck.play(); }
+/** The same, but the song comes up out of silence over so many seconds, counted from its first sound. */
+export function playSoftly(seconds: number): void { deck.play(seconds); }
 export function pause(): void { deck.pause(); }
 export function next(): void { deck.next(); }
 export function prev(): void { deck.prev(); }

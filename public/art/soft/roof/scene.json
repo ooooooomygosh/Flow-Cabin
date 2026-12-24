@@ -308,5 +308,11 @@
    1100,
    470
   ]
- }
+ },
+ "green": [
+  "room-day.webp",
+  "room-dusk.webp",
+  "room-night.webp",
+  "mask.png"
+ ]
 }

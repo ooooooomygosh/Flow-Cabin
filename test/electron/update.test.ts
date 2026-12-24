@@ -51,9 +51,9 @@ test('a download goes on where the line broke, however often', async (t) => {
 test('a server that starts over is fine, silence and wrong bytes are not', async (t) => {
   const dir = temp(t), file = path.join(dir, 'a.zip'), base = { url: 'x', file, sha512: sha(data), size: data.length, tries: 3, pause: async () => {}, stall: 40 };
   fs.writeFileSync(`${file}.part`, data.subarray(0, 50_000)); await download({ ...base, fetch: async () => part(0) }); assert.deepEqual(fs.readFileSync(file), data);
-  let n = 0; await assert.rejects(download({ ...base, file: `${file}2`, fetch: () => { n++; return new Promise(() => {}); } }), /停住/); assert.equal(n, 3);
+  let n = 0; await assert.rejects(download({ ...base, file: `${file}2`, fetch: () => { n++; return new Promise(() => {}); } }), /接着下/); assert.equal(n, 3);
   n = 0; await assert.rejects(download({ ...base, file: `${file}3`, fetch: async () => { n++; return new Response('', { status: 404 }); } }), { status: 404 }); assert.equal(n, 1);
-  await assert.rejects(download({ ...base, file: `${file}4`, sha512: sha('other'), fetch: async () => part(0) }), /校验/); assert.ok(!fs.existsSync(`${file}4`) && !fs.existsSync(`${file}4.part`));
+  await assert.rejects(download({ ...base, file: `${file}4`, sha512: sha('other'), fetch: async () => part(0) }), /下坏了/); assert.ok(!fs.existsSync(`${file}4`) && !fs.existsSync(`${file}4.part`));
   fs.writeFileSync(`${file}5.part`, data); await download({ ...base, file: `${file}5`, fetch: async () => { throw new Error('not needed'); } }); assert.deepEqual(fs.readFileSync(`${file}5`), data);
 });
 
@@ -83,8 +83,8 @@ test('macOS: a copy that will not open is taken back', mac, async (t) => {
   const r = await old.confirm(); assert.equal(r.done, false); assert.match(r.warning!, /没有装上/); assert.ok(!old.waiting()); assert.deepEqual(fs.readdirSync(path.dirname(s.app)), ['小屋.app']);
 });
 test('macOS: a wrong signature, app or version is never installed', mac, async (t) => {
-  const dir = temp(t), forged = swapper(path.join(dir, 'a'), { root: 'cd'.repeat(20) }).make('4.0.0'); await assert.rejects(forged.stage(zipOf(dir, '4.1.0'), '4.1.0'), /签名/); const s = swapper(path.join(dir, 'b')), m = s.make('4.0.0');
-  await assert.rejects(m.stage(zipOf(dir, '4.1.0'), '4.2.0'), /对不上/); await assert.rejects(m.stage(zipOf(dir, '4.3.0', 'com.other'), '4.3.0'), /对不上/); assert.deepEqual(fs.readdirSync(s.updates), []);
+  const dir = temp(t), forged = swapper(path.join(dir, 'a'), { root: 'cd'.repeat(20) }).make('4.0.0'); await assert.rejects(forged.stage(zipOf(dir, '4.1.0'), '4.1.0'), /更新包不对/); const s = swapper(path.join(dir, 'b')), m = s.make('4.0.0');
+  await assert.rejects(m.stage(zipOf(dir, '4.1.0'), '4.2.0'), /更新包不对/); await assert.rejects(m.stage(zipOf(dir, '4.3.0', 'com.other'), '4.3.0'), /更新包不对/); assert.deepEqual(fs.readdirSync(s.updates), []);
   bundle(s.app, '4.9.0'); assert.equal(await m.swap('/nowhere', '4.1.0'), false, 'a newer copy installed by hand stays');
   assert.match(createMac({ bundle: '/Volumes/小屋/小屋.app', dir, version: '4.0.0' }).blocked(), /应用程序/); assert.match(createMac({ bundle: '/private/var/folders/x/AppTranslocation/1/d/小屋.app', dir, version: '4.0.0' }).blocked(), /应用程序/);
   fs.writeFileSync(path.join(s.updates, 'install-receipt.json'), JSON.stringify({ bundle: s.app, backup: path.join(dir, 'b', 'Applications', '小屋.app'), version: '4.9.0' })); fs.writeFileSync(path.join(s.updates, 'install-status'), 'installed'); await s.make('4.9.0').confirm(); assert.ok(fs.existsSync(s.app), 'a receipt that names something else deletes nothing');
@@ -104,7 +104,7 @@ test('macOS: an update that was cut off is over at the next start', mac, async (
 });
 test('macOS: the only good copy is never given up, and the person can still go on', mac, async (t) => {
   const dir = temp(t), s = swapper(dir, { root: 'cd'.repeat(20) }), backup = cut(s, 'installed', { old: '3.9.0', version: '4.0.0' }), m = s.make('4.0.0');
-  for (let i = 0; i < 2; i++) { const r = await m.confirm(); assert.match(r.warning!, /备份还留着/); assert.ok(fs.existsSync(backup) && m.waiting()); }
+  for (let i = 0; i < 2; i++) { const r = await m.confirm(); assert.match(r.warning!, /还没收尾/); assert.ok(fs.existsSync(backup) && m.waiting()); }
   const u = state({ platform: 'darwin', arch: 'arm64', bundle: s.app, mac: m, fetch: github('4.1.0', { 'FlowCabin-4.1.0-mac-arm64.zip': Buffer.from('zip') }).fetch }, s.updates); await u.u.check(); await u.u.install();
   assert.deepEqual(u.opened, ['https://github.com/ooooooomygosh/Flow-Cabin/releases/tag/v4.1.0']); assert.deepEqual([u.u.state().status, u.u.state().message, u.quits()], ['available', '上次更新没有收尾，这次要自己下载', 0]); assert.ok(fs.existsSync(backup));
 });
@@ -131,7 +131,7 @@ test('states are plain words', async (t) => {
 });
 test('what lay ready is looked at once more before it is installed', async (t) => {
   const name = 'FlowCabin-4.1.0-x64-setup.exe', dir = temp(t), w = state({ platform: 'win32', fetch: github('4.1.0', { [name]: Buffer.from('setup') }, 'latest.yml').fetch }, dir); await w.u.check(); await w.u.install(); assert.equal(w.u.state().status, 'ready');
-  fs.writeFileSync(path.join(dir, name), 'setu\0'); await w.u.install(); assert.deepEqual([w.ran.length, w.quits()], [0, 0]); assert.equal(w.u.state().status, 'error'); assert.match(w.u.state().message!, /校验/); assert.ok(!fs.existsSync(path.join(dir, name)));
+  fs.writeFileSync(path.join(dir, name), 'setu\0'); await w.u.install(); assert.deepEqual([w.ran.length, w.quits()], [0, 0]); assert.equal(w.u.state().status, 'error'); assert.match(w.u.state().message!, /下坏了/); assert.ok(!fs.existsSync(path.join(dir, name)));
   await w.u.install(); assert.equal(w.u.state().status, 'ready'); await w.u.install(); assert.deepEqual([w.ran.length, w.quits()], [1, 1]);
 });
 test('macOS: an unpacked copy that was touched afterwards is not put in place', mac, async (t) => {

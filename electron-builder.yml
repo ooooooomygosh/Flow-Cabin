@@ -11,6 +11,7 @@ asarUnpack: [dist/music/**, dist/sounds/**]
 files:
   - dist/**
   - dist-electron/**
+  - '!dist-electron/native/**'
   - package.json
   - '!**/node_modules/**/*.{d.ts,md,map,markdown}'
   - '!**/.DS_Store'
@@ -35,6 +36,8 @@ mac:
   identity: Flow Cabin Local Signing
   hardenedRuntime: false
   darkModeSupport: true
+  # What counts the keys for the animals has to be a file of its own. Signed together with the app.
+  extraResources: [{ from: dist-electron/native, to: native, filter: [keys] }]
   artifactName: FlowCabin-${version}-mac-${arch}.${ext}
   extendInfo:
     NSDesktopFolderUsageDescription: 读取你放在桌面上的音乐。
@@ -49,6 +52,7 @@ win:
     - { target: nsis, arch: [x64] }
     - { target: portable, arch: [x64] }
   artifactName: FlowCabin-${version}-${arch}-setup.${ext}
+  extraResources: [{ from: electron/native, to: native, filter: [keys.cs] }]
 nsis:
   oneClick: false
   perMachine: false

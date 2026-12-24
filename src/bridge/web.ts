@@ -1,12 +1,14 @@
 // The cabin in a plain browser: same shape as the desktop bridge, built from what a page is allowed to do.
 import type { Bridge } from '../shared/types.ts';
 import { toast } from '../lib/bus.ts';
+import { nowUrl, readNow, readTowns, townUrl } from '../shared/sky.ts';
 import { USUAL } from '../mini/shape.ts';
 import { problem, searchLyrics } from './lrclib.ts';
 import { watchDrops, webLibrary } from './web-library.ts';
 import { webStore } from './web-store.ts';
 
 const VERSION = '4.0.0';
+async function json(url: string): Promise<unknown> { const res = await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(10_000) }); if (!res.ok) throw new Error(String(res.status)); return res.json(); }
 export function createWebBridge(): Bridge {
   const isMini = new URLSearchParams(location.search).get('view') === 'mini', off = () => () => {};
   let small: Window | null = null;
@@ -35,12 +37,18 @@ export function createWebBridge(): Bridge {
       },
       place(p) { if (p.width && p.height) window.resizeTo(p.width + outerWidth - innerWidth, p.height + outerHeight - innerHeight); if (p.x != null && p.y != null) window.moveTo(p.x, p.y); },
       through() {}, onPointer: (cb) => { const f = (e: PointerEvent) => cb({ x: e.clientX, y: e.clientY }), gone = () => cb({ x: -9999, y: -9999 }); addEventListener('pointermove', f); document.documentElement.addEventListener('pointerleave', gone); return () => { removeEventListener('pointermove', f); document.documentElement.removeEventListener('pointerleave', gone); }; },
+      /** A page hears only its own keys. Shift and its like, and a key that is held down, do not count: so it is on the Mac. */
+      onKeys(cb) { const key = (e: KeyboardEvent) => { if (!e.repeat && !/^(Shift|Control|Alt|Meta|CapsLock|Fn)$/.test(e.key)) cb({ keys: 1, clicks: 0 }); }, click = (e: PointerEvent) => { if (!e.button) cb({ keys: 0, clicks: 1 }); }; addEventListener('keydown', key, true); addEventListener('pointerdown', click, true); return () => { removeEventListener('keydown', key, true); removeEventListener('pointerdown', click, true); }; },
       fullscreen(on) { const now = !!document.fullscreenElement, want = on ?? !now; if (want === now) return; if (want) document.documentElement.requestFullscreen?.().catch(() => {}); else void document.exitFullscreen().catch(() => {}); },
       minimize() {}, maximize() { this.fullscreen(); }, close() { window.close(); },
       /** The small window can outlive the page that opened it; then the room opens afresh. */
       show() { if (!isMini) { window.focus(); return; } const home = window.opener as Window | null; if (home && !home.closed) home.focus(); else window.open(location.pathname, '_blank'); },
       onVisible: (cb) => listen(document, 'visibilitychange', () => cb(!document.hidden)),
       onFullscreen: (cb) => listen(document, 'fullscreenchange', () => cb(!!document.fullscreenElement)),
+    },
+    sky: {
+      now: (p) => json(nowUrl(p.lat, p.lon)).then(readNow, () => null),
+      places: (q) => json(townUrl(q)).then(readTowns, () => null),
     },
     media: { onCommand: off, nowPlaying(n) { document.title = n?.playing ? `${n.title} · ${n.artist}` : '心流小屋'; } },
     app: {

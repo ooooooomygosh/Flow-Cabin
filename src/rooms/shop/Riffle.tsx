@@ -1,6 +1,6 @@
 // Going through the first crate: the painted sleeve under the pointer comes up a little, a divider says what stands there, and a click hangs those records on the wall.
 import { useEffect, useMemo, useRef, useState, type PointerEvent, type WheelEvent } from 'react';
-import { hourNow, lightAt, scene } from '../../scene/state.ts';
+import { hourNow, lightAt, roomLight, scene } from '../../scene/state.ts';
 import { cx } from '../../ui/index.tsx';
 import { effect } from '../../ambience/index.ts';
 import { ART } from '../../stage/art.ts';
@@ -19,7 +19,7 @@ function cut(c: HTMLCanvasElement, im: ImageBitmap, f: Leaf, dim: boolean): void
 }
 
 export function Riffle({ pages, says, open, onWheel }: { pages: number; says: (n: number) => string; open: (n: number) => void; onWheel: (e: WheelEvent) => void }) {
-  const { style, light, dim } = scene.use((s) => { const l = lightAt(hourNow(s.hour)); return { style: s.style, light: l, dim: !s.lamp && l !== 'day' }; }), all = useMemo(() => leaves(style), [style]);
+  const { style, light, dim } = scene.use((s) => { const l = lightAt(hourNow(s.hour)); return { style: s.style, light: l, dim: roomLight(hourNow(s.hour)) === 'dim' }; }), all = useMemo(() => leaves(style), [style]);
   const box = useRef<HTMLDivElement>(null), [im, setIm] = useState<ImageBitmap | null>(null), [at, setAt] = useState<{ n: number; page: number; x: number } | null>(null), [near, setNear] = useState(false), rest = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => { if (!near) return; let live = true; void wall(style, light).then((x) => { if (live) setIm(x); }, () => {}); return () => { live = false; }; }, [near, style, light]); useEffect(() => () => { clearTimeout(rest.current); pictures.clear(); }, []);
   const place = (e: PointerEvent) => { const r = box.current!.getBoundingClientRect(), k = r.width / AREA.w, x = AREA.x + (e.clientX - r.left) / k, u = under(x, AREA.y + (e.clientY - r.top) / k, pages, style); clearTimeout(rest.current); setNear(true); setAt((o) => { if (o && o.n !== u.leaf.n) effect('page', .25); return o && o.n === u.leaf.n && o.page === u.page && Math.abs(o.x - x) < 2 ? o : { n: u.leaf.n, page: u.page, x }; }); };

@@ -1,5 +1,5 @@
 // The sleeve she holds: drawn here, lit like the blank one in the painting, and handed to the stage. A new record slides in before the old one.
-import { hourNow, lightAt, scene } from '../../scene/state.ts';
+import { hourNow, roomLight, scene } from '../../scene/state.ts';
 import { pictures } from '../../scene/covers.ts';
 import { theStage, wake } from '../../scene/look.ts';
 import type { Stage } from '../../stage/stage.ts';
@@ -26,7 +26,7 @@ async function print(i: Item): Promise<HTMLCanvasElement> {
 
 /** Colour of the light on the blank sleeve, near the lamps and away from them, measured in the paintings. */
 const LIGHT = { day: ['#fffaf2', '#ece0d4'], dusk: ['#fff4e2', '#e6d0bb'], night: ['#fff0d6', '#d9b48c'], dim: ['#c9b08e', '#8a7054'] };
-const lightNow = () => { const s = scene.get(), l = lightAt(hourNow(s.hour)); return !s.lamp && l !== 'day' ? 'dim' : l; };
+const lightNow = () => roomLight(hourNow(scene.get().hour));
 
 const out = sheet(); let on: HTMLCanvasElement | null = null, under: HTMLCanvasElement | null = null, at = 0, id = 0, want = '', token = 0, seen: Stage | null = null;
 function paint(): void {
@@ -38,7 +38,7 @@ function paint(): void {
 }
 /** Put this into her hands; null leaves the plain sleeve of the painting. Called as often as one likes. */
 export async function hold(i: Item | null): Promise<void> {
-  const st = theStage(), key = i ? `${i.key} ${i.cover ?? i.covers?.join() ?? ''} ${i.title} ${lightNow()}` : ''; if (!st || (key === want && st === seen)) return;
-  const same = !!i && want.startsWith(`${i.key} `), fresh = st !== seen; want = key; seen = st; const my = ++token, next = i && (same && on && !fresh ? on : await print(i)); if (my !== token) return;
+  const st = theStage(), face = i ? `${i.key}\n${i.cover ?? i.covers?.join() ?? ''} ${i.title}\n` : '', key = i ? face + lightNow() : ''; if (!st || (key === want && st === seen)) return;
+  const same = !!i && want.startsWith(`${i.key}\n`), fresh = st !== seen, lit = !!i && want.startsWith(face) && !fresh /* only the light has changed */; want = key; seen = st; const my = ++token, next = i && (lit && on ? on : await print(i)); if (my !== token) return;
   under = on && next && !same && !fresh ? on : null; on = next; at = under ? performance.now() : 0; cancelAnimationFrame(id); paint();
 }

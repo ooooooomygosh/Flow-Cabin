@@ -6,7 +6,7 @@
 .stage[data-light='dusk'] .pl time.past, .stage[data-light='dusk'] .pl-going .num { color: #4f130d; }
 /* With the lamp out the paper is a dark blue: the ink is what the moon leaves of it. */
 .stage[data-light='dim'] .pl { --pen: #e9e8ee; --pen-2: rgba(233, 232, 238, .78); --pen-3: rgba(233, 232, 238, .58); --rule: rgba(233, 232, 238, .2); --mark: #f0b9a2; }
-.stage[data-light='dim'] .pl .slip { --pen: #2b231c; --pen-2: rgba(43, 35, 28, .78); --pen-3: rgba(43, 35, 28, .6); --rule: rgba(43, 35, 28, .2); --mark: #7c3a2d; }
+.stage[data-light='dim'] .pl :is(.slip, .pl-rounds em) { --pen: #2b231c; --pen-2: rgba(43, 35, 28, .78); --pen-3: rgba(43, 35, 28, .6); --rule: rgba(43, 35, 28, .2); --mark: #7c3a2d; }
 
 /* A slip lies in the same light as the sheet it lies on. */
 .stage[data-light='day'] .pl .slip { --paper: #fdf1e0; } .stage[data-light='dusk'] .pl .slip { --paper: #f0d5bd; } .stage[data-light='night'] .pl .slip { --paper: #f8e3c0; }
@@ -48,17 +48,18 @@
 .pl-title i { font-style: normal; background: no-repeat 0 56% / 0 9px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 9' preserveAspectRatio='none'%3E%3Cpath vector-effect='non-scaling-stroke' fill='none' stroke='%232b231c' stroke-opacity='.8' stroke-width='1.9' stroke-linecap='round' d='M2 5.2C70 2.8 128 6.4 204 4.6S352 3 430 4.9 552 5.6 598 3.4'/%3E%3C/svg%3E"); transition: background-size .42s .06s cubic-bezier(.5, .1, .3, 1); }
 .stage[data-light='dim'] .pl-title i { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 9' preserveAspectRatio='none'%3E%3Cpath vector-effect='non-scaling-stroke' fill='none' stroke='%23e9e8ee' stroke-opacity='.8' stroke-width='1.9' stroke-linecap='round' d='M2 5.2C70 2.8 128 6.4 204 4.6S352 3 430 4.9 552 5.6 598 3.4'/%3E%3C/svg%3E"); }
 .pl-title { transition: color .5s; } .pl-row.done .pl-title { color: var(--pen-3); } .pl-row.done .pl-title i { background-size: 100% 9px; } .pl-row.done .edge { opacity: .4; } .pl-row.done .pl-rounds:not(.none), .pl-row.done time { opacity: .55; }
-.pl-under { position: absolute; left: -2px; bottom: 5px; width: calc(100% + 4px); height: 9px; stroke: var(--mark); } .pl-under path, .pl-ring path { stroke-dasharray: 1 1.2; animation: pl-draw .5s var(--ease) backwards; } @keyframes pl-draw { from { stroke-dashoffset: 1.1; } }
+.pl-ring path { stroke-dasharray: 1 1.2; animation: pl-draw .5s var(--ease) backwards; } @keyframes pl-draw { from { stroke-dashoffset: 1.1; } }
 .pl-start, .pl-going .say { border-bottom: 1.2px solid var(--rule); line-height: 25px; } .pl-start:hover, .pl-going .say:hover { border-color: var(--pen-2); }
-.pl-start { --reach: -10px -7px; flex: none; margin-left: 20px; font-size: 18px; opacity: 0; transition: opacity var(--fast), color var(--fast); } .pl-row:hover .pl-start, .pl-row:focus-within .pl-start, .pl-row.next .pl-start, .pl-row.picked .pl-start { opacity: 1; } .carrying .pl-start { opacity: 0 !important; }
+.pl-start { --reach: -10px -7px; flex: none; margin-left: 20px; font-size: 18px; opacity: .62; transition: opacity var(--fast), color var(--fast); } .pl-row:hover .pl-start, .pl-row:focus-within .pl-start, .pl-row.next .pl-start { opacity: 1; } .carrying .pl-start { opacity: 0 !important; }
 .pl-going { flex: none; display: flex; align-items: baseline; gap: 14px; margin-left: 18px; font-size: 18px; } .pl-going .num { color: var(--mark); min-width: 52px; }
 .pl-rounds { flex: none; display: flex; align-items: center; gap: 3px; margin-left: auto; padding: 8px 0 8px 20px; } .pl-rounds.none { opacity: 0; transition: opacity var(--fast); } .pl-row:not(.done):hover .pl-rounds.none, .pl-rounds.none:focus-visible { opacity: 1; } .carrying .pl-rounds.none { opacity: 0 !important; }
 .pl-rounds small { font-size: 17px; line-height: 18px; color: var(--pen-2); margin-left: 3px; } .pl-rounds:hover .pl-round path { stroke: var(--pen); }
 .pl time { flex: none; width: 68px; text-align: right; color: var(--pen-2); font-size: 18px; } .pl time.past { color: var(--mark); }
 .pl-row > input, .pl-line > input { flex: 1; min-width: 0; font-size: 22px; line-height: 30px; padding: 10px 0; }
 
-.pl-count { position: absolute; z-index: 2; right: 0; top: 50%; translate: 0 -50%; display: flex; align-items: center; height: 44px; padding: 0 14px; font-size: 18px; animation: tip .16s var(--ease); } .pl .pl-count:focus-visible { outline: none; }
-.pl-count > span { display: flex; padding: 0 8px 0 14px; } .pl-count span button { padding: 13px 4px; } .pl-count .pl-round path { stroke: var(--pen-3); } .pl-count .in .pl-round path { stroke: var(--pen); stroke-width: 2.2; } .pl-count b { width: 42px; text-align: right; font: 700 18px/1 var(--serif); }
+.pl-rounds em { position: absolute; right: calc(100% - 10px); padding: 0 10px; font: 400 16px/30px var(--sans); white-space: nowrap; color: var(--pen-2); background: var(--paper); border-radius: 2px; box-shadow: 0 1px 0 rgba(0, 0, 0, .16), 0 3px 9px rgba(0, 0, 0, .16); opacity: 0; pointer-events: none; transition: opacity var(--fast); } .pl-rounds:is(:hover, :focus-visible) em { opacity: 1; }
+.pl-count { position: absolute; z-index: 2; right: -14px; top: 50%; translate: 0 -50%; display: flex; align-items: center; height: 44px; padding: 0 10px 0 16px; font-size: 18px; animation: tip .16s var(--ease); } .pl .pl-count:focus-visible { outline: none; }
+.pl-count.beside { right: 54px; } .pl-count > span { display: flex; flex-direction: row-reverse; padding-left: 14px; } .pl-count span button { padding: 13px 4px; } .pl-count .pl-round path { stroke: var(--pen-3); } .pl-count .in .pl-round path { stroke: var(--pen); stroke-width: 2.2; } .pl-count b { min-width: 106px; font: 700 18px/1 var(--serif); }
 
 /* The line one writes on. Low on the sheet it ends before the pens in their cup. */
 .pl-line.low { margin-right: 47px; } .pl-line > input::placeholder { transition: color .8s linear; } .stage[data-light='day'] .pl-line > input::placeholder { color: #705c48; }

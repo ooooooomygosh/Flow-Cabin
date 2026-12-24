@@ -1,7 +1,6 @@
 // How much of something there is, as a row of small pen strokes: slanted lines for rain, flakes for snow, a track that is laid for the train.
-import { useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode, type WheelEvent } from 'react';
+import { useRef, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode, type WheelEvent } from 'react';
 import type { SoundId } from '../ambience/index.ts';
-import { cx } from '../ui/index.tsx';
 
 export type Mark = SoundId | 'snow' | 'loud';
 const W = 12, H = 16, clamp = (v: number) => Math.max(0, Math.min(1, v));
@@ -23,19 +22,6 @@ export function Marks({ kind, value, n = 10 }: { kind: Mark; value: number; n?: 
   const draw = DRAW[kind] ?? DRAW.loud!;
   return <svg className="marks" viewBox={`0 0 ${n * W} ${H}`} width={n * W} height={H} aria-hidden="true">{Array.from({ length: n }, (_, i) => <g key={i} transform={`translate(${i * W} 0)`} style={{ opacity: .2 + .8 * clamp(value * n - i) }}>{draw(i / (n - 1))}</g>)}</svg>;
 }
-/** The row to be drawn across with the pointer or the arrows. */
-export function Scale({ kind, value, onChange, label, n = 10 }: { kind: Mark; value: number; onChange: (v: number) => void; label: string; n?: number }) {
-  const ref = useRef<HTMLDivElement>(null), [drag, setDrag] = useState(false);
-  const at = (e: PointerEvent) => { const r = ref.current!.getBoundingClientRect(), v = (e.clientX - r.left) / r.width; onChange(v < .4 / n ? 0 : clamp(Math.ceil(v * n * 2) / (n * 2))); };
-  const key = (e: KeyboardEvent) => { const d = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -1 : 0; if (!d) return; e.preventDefault(); e.stopPropagation(); onChange(clamp(value + d / n)); };
-  return (
-    <div ref={ref} className={cx('scale', drag && 'drag')} role="slider" tabIndex={0} aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(value * 100)} aria-valuetext={value > 0 ? `${Math.round(value * 100)}` : '关着'} onKeyDown={key}
-      onPointerDown={(e) => { if (e.button) return; e.currentTarget.setPointerCapture(e.pointerId); setDrag(true); at(e); }} onPointerMove={(e) => { if (drag) at(e); }} onPointerUp={() => setDrag(false)} onPointerCancel={() => setDrag(false)}>
-      <Marks kind={kind} value={value} n={n} />
-    </div>
-  );
-}
-
 /** For a painted thing that is its own knob: a click switches, up and down or the wheel say how much. Spread the result on the element. */
 export function useKnob({ value, set, click, side }: { value: () => number; set: (v: number) => void; click: () => void; /** Left and right, for the keyboard. */ side?: (d: 1 | -1) => void }) {
   const hold = useRef<{ y: number; v: number; moved: boolean } | null>(null), roll = useRef({ v: 0, at: 0 });

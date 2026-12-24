@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { isLoose } from '../../src/shared/loose.ts';
 import type { LibrarySnapshot } from '../../src/shared/types.ts';
 import { createLibrary, inlineRunner, type LibraryOptions } from '../../electron/library/index.ts';
 import { discFolder, fromFileName, fromFolderName, repair, splitArtists } from '../../electron/library/names.ts';
@@ -45,14 +46,17 @@ test('two discs are one record in order, two records of one name are two', () =>
   assert.equal(group([f('/m/X/1.flac', { album: 'Greatest Hits', artists: ['X'] }), f('/m/Y/1.flac', { album: 'Greatest Hits', artists: ['Y'] })]).albums.length, 2);
   const copies = group([1, 2].flatMap((n) => [f(`/m/flac/A/${n}.flac`, { album: 'A', albumArtist: 'X', no: n }), f(`/m/mp3/A/${n}.mp3`, { album: 'A', albumArtist: 'X', no: n })])); assert.deepEqual(titles(copies), [['A', 'X', 2], ['A', 'X', 2]]); assert.equal(new Set(copies.albums.map((a) => a.id)).size, 2);
 });
-test('untagged folders become records, loose songs do not', () => {
-  const g = group([f('/m/周杰伦 - 叶惠美 (2003)/01.mp3', { no: 1 }), f('/m/周杰伦 - 叶惠美 (2003)/02.mp3', { no: 2 }), f('/m/一首歌.mp3')], ['/m']); assert.deepEqual(titles(g), [['叶惠美', '周杰伦', 2]]); assert.equal(g.albums[0].year, 2003);
-  const lone = g.tracks.find((t) => t.title === '一首歌')!; assert.equal(lone.albumId, undefined); assert.equal(g.albums[0].id, `local:${albumHash('周杰伦', '叶惠美')}`);
+test('untagged folders become records, loose songs share a sleeve', () => {
+  const g = group([f('/m/周杰伦 - 叶惠美 (2003)/01.mp3', { no: 1 }), f('/m/周杰伦 - 叶惠美 (2003)/02.mp3', { no: 2 }), f('/m/一首歌.mp3')], ['/m']); assert.deepEqual(titles(g), [['叶惠美', '周杰伦', 2], ['m', '', 1]]); assert.equal(g.albums[0].year, 2003);
+  const lone = g.tracks.find((t) => t.title === '一首歌')!; assert.equal(lone.albumId, g.albums[1].id); assert.equal(lone.album, undefined); assert.ok(isLoose(lone.albumId)); assert.equal(g.albums[0].id, `local:${albumHash('周杰伦', '叶惠美')}`);
+  const two = group([f('/下载/a.mp3', { artists: ['甲'], cover: 'x' }), f('/桌面/b.mp3', { artists: ['乙'], no: 4 })], ['/下载/a.mp3', '/桌面/b.mp3']); assert.deepEqual(titles(two), [['零散的歌', '', 2]], 'files that were dropped one by one, wherever they lie'); assert.deepEqual(two.tracks.map((t) => [t.title, t.no]), [['a', undefined], ['b', undefined]]);
+  assert.deepEqual(titles(group([f('/下载/a.mp3', { artists: ['甲'] })], ['/下载/a.mp3'])), [['零散的歌', '甲', 1]]);
 });
 test('forty thousand songs are sorted into records quickly', () => {
   const many = Array.from({ length: 40_000 }, (_, i) => f(`/m/${i % 400}/${i % 4000}/${i}.flac`, { album: `Album ${i % 4000}`, artists: [`Artist ${i % 400}`], no: Math.floor(i / 4000) + 1 })), at = performance.now();
   assert.equal(group(many, ['/m']).albums.length, 4000); assert.ok(performance.now() - at < 3000);
 });
+test('any number of loose songs fits into one sleeve', () => { assert.equal(group(Array.from({ length: 150_000 }, (_, i) => f(`/m/${i}.mp3`)), ['/m']).tracks.length, 150_000); });
 
 test('lyrics files in every encoding', () => {
   const line = '[00:12.30]故事的小黄花'; const gbk = Buffer.concat([Buffer.from('[00:12.30]'), Buffer.from([0xb9, 0xca, 0xca, 0xc2])]);
@@ -113,6 +117,10 @@ test('single songs can be dropped, vanish when deleted, and folders are watched'
   await a.lib.add([path.join(dir, 'w')]); await a.done(2); assert.equal(a.last().tracks.length, 2); await new Promise((r) => setTimeout(r, 300)); write(dir, { 'w/d.flac': flac({ TITLE: 'D' }) });
   await until(() => a.last().tracks.length === 3); fs.rmSync(song); a.lib.scan(); await until(() => a.last().tracks.length === 2 && !a.last().scanning); assert.deepEqual(a.last().tracks.map((x) => x.title).sort(), ['C', 'D']);
   const n = a.scans(); write(dir, { 'w/c.lrc': '[00:01.00]一句' }); await until(() => a.scans() > n); // words laid beside a song are looked for at once
+});
+test('whoever drops songs is told which they are, new ones and those the shelf has had for long', async (t) => {
+  const dir = temp(t), at = (n: string) => path.join(dir, n); write(at('m'), songs(3)); const a = await open(at('v4')), one = at('m/第一张/1.flac'); await a.lib.add([one]); assert.deepEqual(await a.lib.songsIn([one]), [idOf(a.last(), '歌1')], 'it waits for the scan');
+  await a.lib.add([at('m')]); assert.equal((await a.lib.songsIn([at('m')])).length, 3); const n = a.scans(); await a.lib.add([one]); assert.deepEqual(await a.lib.songsIn([one, at('nowhere')]), [idOf(a.last(), '歌1')]); assert.ok(a.scans() <= n + 1);
 });
 test('a scanner that dies is started again, but not for ever', async (t) => {
   const dir = temp(t); write(dir, { 'm/a.flac': flac({ TITLE: 'A' }) }); let starts = 0; const said: string[] = [];

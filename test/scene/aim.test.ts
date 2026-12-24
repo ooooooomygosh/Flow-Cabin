@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { aim, edges, framed, scaleIn } from '../../src/scene/aim.ts';
+import { aim, before, edges, framed, scaleIn } from '../../src/scene/aim.ts';
 import { HIGH, LOW, TOP, area, endsOf } from '../../src/scene/area.ts';
 import type { SceneArt, SceneId } from '../../src/stage/types.ts';
 
@@ -42,4 +42,9 @@ test('a flat window takes the rows away where they are least missed', () => {
 test('a picture that fits as it is stays where it was', () => { const f = framed(art('roof')); assert.deepEqual(aim(f, 1440, 778), [.5, .5]); assert.deepEqual(aim(framed(art('shop')), 1068, 778)[0], .5); });
 test('while the panel comes in the picture moves without a jump', () => { // but the desk lets go of its clock at one width: src/scene/camera.ts looks at the last one from the start
   for (const id of ROOMS) if (id !== 'desk') { const f = framed(art(id), id); let was = aim(f, 1440, 778)[0]; for (let w = 1439; w >= 1068; w--) { const x = aim(f, w, 778)[0]; assert.ok(Math.abs(x - was) < .004, `${id} at ${w}: ${was} → ${x}`); was = x; } }
+});
+test('where a room is going to lie is known before its painting has come: slip and glass need not move when it does', () => {
+  for (const id of ['house', 'desk', 'rest', 'brew', 'train', 'roof'] as const) for (const style of ['ink', 'soft']) for (const [w, h] of [[1000, 660], ...SIZES]) {
+    const r = area(w, h, false, id), f = framed(JSON.parse(fs.readFileSync(`public/art/${style}/${id}/scene.json`, 'utf8')) as SceneArt, id), m = before(w, h, 0, id); assert.equal(m.k, scaleIn(f.size, r.w, r.h)); assert.ok(Math.abs(-m.ox / m.k - edges(f, r.w, r.h)[0]) < 2, `${style} ${id} ${w}x${h}: ${-m.ox / m.k} ${edges(f, r.w, r.h)[0]}`); assert.ok(m.oy <= r.y && m.oy + f.size[1] * m.k >= r.y + r.h - .01);
+  }
 });

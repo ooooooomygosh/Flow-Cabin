@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { moonPath } from '../../src/lyrics/moon.ts';
-import { ems, part, shorten, sizeOf, tailOf } from '../../src/lyrics/title.ts';
+import { ems, part, shorten, sizeOf, tailOf, whole } from '../../src/lyrics/title.ts';
 import { TITLE, momentAt, timeline } from '../../src/lyrics/timeline.ts';
 import { footOf } from '../../src/lyrics/foot.ts';
 import type { LyricLine, Lyrics } from '../../src/lyrics/types.ts';
@@ -29,4 +29,9 @@ test('foot: in every room and window the line stays inside and has room for word
   for (const [w, h] of [[1080, 700], [1440, 900], [1920, 1080], [2560, 1080], [900, 1100]]) for (const room of ['desk', 'brew', 'rest', 'train', 'roof', 'attic', null]) for (const f of [0, .5, 1]) {
     const k = Math.max(w / 1672, h / 941) * 1.012, p = footOf(room, { k, ox: (w - 1672 * k) * f, oy: (h - 941 * k) * f }, { w, h }); assert.ok(p.x >= 24 && p.x + p.w <= w - 23.9 && p.w >= 280 && p.y <= h - 24 && p.size >= 18 && p.size <= 40, JSON.stringify([w, h, room, p]));
   }
+});
+
+test('a title breaks between its words', () => {
+  const rows = (s: string) => whole(s).split(/(?<!\u2060)(?!\u2060)/u).map((x) => x.replaceAll('\u2060', ''));
+  assert.deepEqual(rows('写给晚风的信'), ['写给', '晚风的信']); assert.deepEqual(rows('夏天的最后一班船'), ['夏天的', '最后', '一班船']); assert.equal(whole('Over the Hills'), 'Over the Hills');
 });

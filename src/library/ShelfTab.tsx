@@ -3,13 +3,13 @@ import { memo, useCallback, useMemo, useRef, useState, type KeyboardEvent, type 
 import { flushSync } from 'react-dom';
 import { Icon, cx } from '../ui/index.tsx';
 import { player, toggle } from '../player/index.ts';
+import { isLoose } from '../shared/loose.ts';
 import { readableOn, tintOf } from '../lib/tint.ts';
 import { Art, Rail, reveal, useBox, useCursor, useHeight, useRestore, useTakeFocus, useWidth, useWindow } from './kit.tsx';
 import { fit, hash, pack, type ShelfItem } from './model.ts';
 import { albumMenu, playRecord, toAlbum, toArtist } from './actions.ts';
-import { toFind } from '../rooms/shop/door.ts';
-import { sources } from './remote.ts';
-import { addFolder, know, library, look } from './store.ts';
+import { addFolder } from './arrive.ts';
+import { know, library, look } from './store.ts';
 import { toneOf, useTones } from './tones.ts';
 
 /** Between two sleeves, for the rail and the names under it, and down to the next row. */
@@ -29,14 +29,16 @@ export function openFrom(el: Element | null, a: ShelfItem): void {
 /** The album whose record is on the deck now. */
 export const useOnDeck = (): string | undefined => player.use((s) => s.queue[s.index]?.albumId);
 
+/** Who made it. Songs from everywhere have nobody on the sleeve, only how many they are. */
+const by = (a: ShelfItem): string => a.artists.join(' / ') || (isLoose(a.id) ? `${a.trackCount ?? 0} 首` : '未知歌手');
 const Sleeve = memo(function Sleeve({ a, size, end, on, live, mark, id }: { a: ShelfItem; size: number; end: boolean; on: boolean; live: boolean; mark: boolean; id: string }) {
   return (
-    <div id={id} data-id={a.id} className={cx('lib-rec', end && 'end', on && 'on', mark && 'mark')} role="gridcell" aria-label={`${a.title}，${a.artists.join(' / ')}`} style={{ width: size }}>
+    <div id={id} data-id={a.id} className={cx('lib-rec', end && 'end', on && 'on', mark && 'mark')} role="gridcell" aria-label={`${a.title}，${by(a)}`} style={{ width: size }}>
       <div className="face" style={{ height: size }}>
         <i className="disc" /><span role="button" className="go" aria-label={`${live ? '暂停' : '播放'}《${a.title}》`}><Icon name={live ? 'pause' : 'play'} size={18} /></span>
         <Art src={a.cover} title={a.title} artist={a.artists[0]} tint={a.tint} />
       </div>
-      <b className="clip">{a.title}</b><span className="clip"><span className="lib-link" data-artist={a.artists[0]}>{a.artists.join(' / ') || '未知歌手'}</span></span>
+      <b className="clip">{a.title}</b><span className="clip">{a.artists.length ? <span className="lib-link" data-artist={a.artists[0]}>{a.artists.join(' / ')}</span> : by(a)}</span>
     </div>
   );
 });
@@ -74,10 +76,10 @@ const thick = (a: ShelfItem) => 30 + Math.min(14, Math.round((a.trackCount ?? a.
 const Spine = memo(function Spine({ a, w, tall, x, left, tone, open, on, lean, id }: { a: ShelfItem; w: number; tall: number; x: number; left: boolean; tone?: string; open: boolean; on: boolean; lean: boolean; id: string }) {
   const paint = tone ?? '#2b2824';
   return (
-    <div id={id} data-id={a.id} className={cx('lib-spine', open && 'open', left && 'left', on && 'on', lean && !open && 'lean')} role="gridcell" aria-label={`${a.title}，${a.artists.join(' / ')}`} style={{ left: x, width: w, height: tall }}>
+    <div id={id} data-id={a.id} className={cx('lib-spine', open && 'open', left && 'left', on && 'on', lean && !open && 'lean')} role="gridcell" aria-label={`${a.title}，${by(a)}`} style={{ left: x, width: w, height: tall }}>
       <div className="back" style={{ background: paint, color: tone ? readableOn(paint) : 'var(--text-2)' }}><b>{a.title}</b><i>{a.artists[0]}</i></div>
       {open && <div className="front" style={{ width: tall, height: tall }}><Art src={a.cover} title={a.title} artist={a.artists[0]} tint={paint} eager px={0} /></div>}
-      {open && <p className="cap" style={{ width: tall }}><b className="clip">{a.title}</b><span className="clip">{[a.artists.join(' / '), a.year].filter(Boolean).join(' · ')}</span></p>}
+      {open && <p className="cap" style={{ width: tall }}><b className="clip">{a.title}</b><span className="clip">{[by(a), a.year].filter(Boolean).join(' · ')}</span></p>}
     </div>
   );
 });
@@ -114,18 +116,14 @@ export function Spines({ items, name, focus }: { items: ShelfItem[]; name: strin
 }
 
 // ---- the tab -------------------------------------------------------------------------------------------------------
-export function ShelfTab({ items, all, q }: { items: ShelfItem[]; all: number; q: string }) {
-  const { view, sort } = look.use((s) => ({ view: s.view, sort: s.sort })), own = library.use((s) => s.local.folders.length + s.local.albums.length + s.shelf.length > 0), name = `shelf-${view}-${sort}-${q}`;
+export function ShelfTab({ items }: { items: ShelfItem[] }) {
+  const { view, sort } = look.use((s) => ({ view: s.view, sort: s.sort })), own = library.use((s) => s.local.folders.length + s.local.albums.length + s.shelf.length > 0), name = `shelf-${view}-${sort}`;
   useTones(items, view === 'spines');
-  if (!items.length) return q ? <Nothing q={q} what="架上没有" /> : <Invite tall />;
-  return <div className="lib-in">{!own && !q && all > 0 && <Invite />}{view === 'spines' ? <Spines key={sort} items={items} name={name} focus /> : <Sleeves key={sort} items={items} name={name} focus />}</div>;
+  if (!items.length) return <Invite tall />;
+  return <div className="lib-in">{!own && <Invite />}{view === 'spines' ? <Spines key={sort} items={items} name={name} focus /> : <Sleeves key={sort} items={items} name={name} focus />}</div>;
 }
 /** The one thing to do on the first day, on a sheet of paper as in the shop. */
 export function Invite({ tall }: { tall?: boolean }) {
   const [busy, setBusy] = useState(false), ask = useCallback(() => { setBusy(true); void addFolder().finally(() => setBusy(false)); }, []);
   return <section className={cx('lib-note', !tall && 'low')}><div className="slip"><h2>把你的音乐拖进来</h2><button type="button" className="do" onClick={ask} disabled={busy}>选文件夹</button></div></section>;
-}
-/** In the browser there is nowhere else to look, so nothing is offered. */
-export function Nothing({ q, what }: { q: string; what: string }) {
-  return <section className="lib-note"><div className="slip"><h2>{what}「{q}」</h2>{sources().length > 0 && <button type="button" className="do" onClick={() => toFind(q)}>去网上找</button>}</div></section>;
 }

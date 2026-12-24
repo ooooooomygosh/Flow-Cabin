@@ -1,4 +1,4 @@
-// Hearts, sessions, the listening log and everything written in version 3 live in its page's localStorage. A copy of that storage is opened
+// Hearts, sessions, the listening log, the song that was on and everything written in version 3 live in its page's localStorage. A copy of that storage is opened
 // in a hidden, offline page under the old address; the original folder is only ever read.
 import { BrowserWindow, session } from 'electron';
 import fs from 'node:fs';
@@ -6,7 +6,7 @@ import path from 'node:path';
 import type { V3Data } from './convert.ts';
 
 const HOST = 'https://album-circle.vercel.app', PARTITION = 'cabin-v3-reader';
-const KEYS = { likes: 'flow-cabin-liked-songs-v1', focus: 'flow-cabin-focus-sessions-v1', plays: 'flow-cabin-playback-sessions-v1', journal: 'flow-cabin-journal-v1', letters: 'flow-cabin-letters-v1' };
+const KEYS = { likes: 'flow-cabin-liked-songs-v1', focus: 'flow-cabin-focus-sessions-v1', plays: 'flow-cabin-playback-sessions-v1', journal: 'flow-cabin-journal-v1', letters: 'flow-cabin-letters-v1', deck: 'flow-cabin-deck-resume-v1', queue: 'album-circle-player-queue-v1' };
 /** One for every account that was signed in, usually just one. */
 const DESK = 'album-circle-focus-v1:';
 

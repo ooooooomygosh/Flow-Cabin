@@ -20,7 +20,7 @@ export function createTray(o: TrayOptions) {
     { type: 'separator' },
     { label: now?.focus ? '正在专注' : '专注', click: () => { o.showMain(); o.command('focus'); } },
   ];
-  const mini = (): MenuItemConstructorOptions => ({ label: o.miniOpen() ? '桌宠回家' : '桌宠出来', click: () => o.toggleMini() });
+  const mini = (): MenuItemConstructorOptions => ({ label: o.miniOpen() ? '桌宠收起来' : '桌宠放出来', click: () => o.toggleMini() });
   const trayMenu = () => Menu.buildFromTemplate([...player(), { type: 'separator' }, { label: '打开小屋', click: () => o.showMain() }, mini(), { type: 'separator' }, { label: '退出', click: () => o.quit() }]);
 
   if (!o.hidden) { tray = new SystemTray(trayIcon()); tray.setToolTip('心流小屋'); if (!mac) tray.on('click', () => o.showMain()); }

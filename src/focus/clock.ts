@@ -5,7 +5,7 @@ import { persist } from '../lib/persist.ts';
 import { emit } from '../lib/bus.ts';
 import { bridge } from '../bridge/index.ts';
 import { effect } from '../ambience/index.ts';
-import { BEAT, CHOICES, IDLE, RECORDED_FROM, begin, doneWords, elapsedMs, keepGoing, nextLook, parts, pause, read, rememberNote, rest, resume, revive, reviveChoices, shift, stop, stretch, tick, watchClock, type Choices, type Happened, type Run, type Step, type Watch } from './machine.ts';
+import { BEAT, CHOICES, IDLE, RECORDED_FROM, begin, doneWords, dueAt, elapsedMs, keepGoing, nextLook, parts, pause, read, rememberNote, rest, resume, revive, reviveChoices, shift, stop, tick, waits, watchClock, type Choices, type Happened, type Run, type Step, type Watch } from './machine.ts';
 
 export interface FocusState extends Run {
   mode: 'idle' | 'focus' | 'break';
@@ -42,7 +42,7 @@ function tell(h: Happened): void {
   if (h.type === 'focus:start') emit('focus:start', { minutes: h.minutes, note: h.note });
   else if (h.type === 'focus:end') { if (h.seconds >= RECORDED_FROM) focus.set((s) => ({ recent: rememberNote(s.recent, h.note) })); const { type: _, ...e } = h; emit('focus:end', e); } // `parts` rides along for the day's record
   else if (h.type === 'break:start') emit('break:start', { minutes: h.minutes });
-  else if (h.type === 'break:end') emit('break:end', {});
+  else if (h.type === 'break:end') emit('break:end', { out: h.out });
   else {
     const s = focus.get(); if (s.chime > 0) effect('chime', s.chime);
     if (sayer.on.some((f) => f())) return;
@@ -72,13 +72,13 @@ function arrange(): void {
 let begun = false;
 export function initFocus(): void {
   if (begun) return; begun = true;
-  persist(focus, 'focus', (s) => ({ ...run(s), ...choices(s) }), (d) => { const r = revive(d); return { ...r, ...reviveChoices(d) }; });
+  persist(focus, 'focus', (s) => { const { autoBreak, ...c } = choices(s); return { ...run(s), ...c, rests: autoBreak }; }, (d) => { const r = revive(d); return { ...r, ...reviveChoices(d) }; });
   // A session that ended while the app was closed is handed over once everyone who records it is listening.
   queueMicrotask(beat);
   const stamp = () => { if (focus.get().mode !== 'idle') focus.set({ seenAt: present() }); };
   addEventListener('pagehide', stamp); addEventListener('focus', beat); document.addEventListener('visibilitychange', () => { if (document.hidden) stamp(); else beat(); });
-  // Switching the automatic break on after the end must not end a session that is still going.
-  focus.subscribe((s, p) => { if (s.autoBreak === p.autoBreak || s.mode === 'idle') return; if (s.autoBreak && s.rangAt != null && !s.stay) focus.set({ stay: true }); arrange(); });
+  // Switched on while the bell waits for an answer: the half minute begins now.
+  focus.subscribe((s, p) => { if (s.autoBreak === p.autoBreak || s.mode === 'idle') return; if (s.autoBreak && waits(s)) focus.set({ rangAt: Date.now() }); arrange(); });
 }
 
 /** Seconds since the start without pauses, seconds left (negative when over time, null when counting up), 0…1 progress. */
@@ -90,7 +90,7 @@ export function useReading(): { elapsed: number; left: number | null; progress: 
     if (!live) return; let t: ReturnType<typeof setTimeout>;
     const wait = () => { t = setTimeout(() => { beat(); again((n) => n + 1); wait(); }, 1006 - (elapsedMs(focus.get(), Date.now()) % 1000)); };
     const see = () => { clearTimeout(t); if (!document.hidden) { again((n) => n + 1); wait(); } };
-    wait(); document.addEventListener('visibilitychange', see); return () => { clearTimeout(t); document.removeEventListener('visibilitychange', see); };
+    if (!document.hidden) wait(); document.addEventListener('visibilitychange', see); return () => { clearTimeout(t); document.removeEventListener('visibilitychange', see); };
   }, [live, s.startedAt, s.held]);
   return reading();
 }
@@ -104,10 +104,8 @@ export function resumeFocus(): void { act(resume); }
 export function stopFocus(): void { act(stop); }
 /** Go on past the planned end without the break starting by itself. */
 export function stayFocus(): void { act(keepGoing); }
-/** Change the planned length of the running session, in minutes. */
-export function stretchFocus(m: number): void { act((r, now) => stretch(r, now, m)); }
 /** The session running now, in the shape the day's record keeps. */
 export function liveSpan(now = Date.now()): { at: number; sec: number; note: string; planned: number | null; finished: boolean; parts: [number, number][] } | null {
-  const s = focus.get(); if (s.mode !== 'focus') return null;
+  const s = focus.get(); if (s.mode !== 'focus') return null; if (waits(s)) now = Math.min(now, dueAt(s)); // the bell waits for an answer, and that is not work
   const r = run(s), sec = elapsedMs(r, now) / 1000; return { at: r.startedAt, sec, note: r.note, planned: r.length, finished: r.length != null && sec >= r.length, parts: parts(r, r.pausedAt ?? now) };
 }

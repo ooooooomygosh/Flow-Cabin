@@ -1,13 +1,20 @@
-// The rooms in their order, and what is remembered of them.
+// The four things one can do here, the rooms where one does them, and what is remembered of the rooms.
 import type { SceneId } from '../stage/types.ts';
 
+/** Where one sits down to do something. The same slip lies in all six; they differ in what one sees and hears, and in how the painting tells the time. */
+export const PLACES: SceneId[] = ['desk', 'rest', 'brew', 'train', 'roof', 'house'];
+export interface Word { name: string; rooms: SceneId[] }
 /** In the order of the strip and of the number keys. */
-export const SCENES: SceneId[] = ['desk', 'plan', 'shop', 'listen', 'rest', 'brew', 'train', 'roof', 'days'];
-/** `last`: the scene somebody was in last, pages lie over it and the next start begins there. `room`: the last one that was not the house itself. */
-export interface Been { last: SceneId; room: SceneId }
-export const FRESH: Been = { last: 'house', room: 'desk' };
-/** Older versions knew other places: what is not a room any more leads to the house. */
-export function reviveBeen(d: { last?: unknown; room?: unknown } | null | undefined): Been {
-  const known = (v: unknown): v is SceneId => (SCENES as unknown[]).includes(v), last = known(d?.last) ? d.last : 'house';
-  return { last, room: known(d?.room) ? d.room : last === 'house' ? FRESH.room : last };
+export const WORDS: Word[] = [{ name: '专注', rooms: PLACES }, { name: '听歌', rooms: ['listen', 'shop'] }, { name: '日程', rooms: ['plan'] }, { name: '记录', rooms: ['days'] }];
+export const NAMES: Record<SceneId, string> = { desk: '书桌', rest: '炉边', brew: '厨房', train: '列车', roof: '屋顶', house: '院子', listen: '唱机', shop: '唱片架', plan: '日程', days: '记录' };
+export const SCENES: SceneId[] = WORDS.flatMap((w) => w.rooms);
+export const isPlace = (v: string): v is SceneId => (PLACES as string[]).includes(v);
+
+/** `last`: the scene somebody was in last, pages lie over it. `place`: where they sat down last; the app opens there. `came`: the day somebody last came in through the window (./arrive.ts). */
+export interface Been { last: SceneId; place: SceneId; came: string }
+export const FRESH: Been = { last: 'desk', place: 'desk', came: '' };
+/** Older versions remembered the last room of any kind (`room`), and `last` was mostly the house, which was the way from one room to the next: that is no choice. Whoever did not sit in one of the places begins at the desk. */
+export function reviveBeen(d: { last?: unknown; room?: unknown; place?: unknown; came?: unknown } | null | undefined): Been {
+  const place = [d?.place, d?.room, d?.last === 'house' ? null : d?.last].find((v) => typeof v === 'string' && isPlace(v)) as SceneId | undefined;
+  return { last: place ?? FRESH.place, place: place ?? FRESH.place, came: typeof d?.came === 'string' ? d.came : '' };
 }

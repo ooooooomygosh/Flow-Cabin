@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { append, artistsOf, fit, flow, fold, hash, initials, matcher, mergeV3, mosaic, move, nameFor, ownTracks, pack, pickRows, range, rangeOf, readLibrary, resolveCabin, shelfItems, slimAlbum, sortShelf, slimTrack, sortTracks, spell, step, trackFields, withTracks, albumFields } from '../../src/library/model.ts';
+import { append, artistsOf, fit, flow, fold, hash, initials, matcher, mergeV3, mosaic, move, nameFor, ownTracks, pack, pickRows, range, rangeOf, readLibrary, resolveCabin, shelfItems, slimAlbum, sortShelf, slimTrack, sortTracks, spell, step, trackFields, whatCame, withTracks, albumFields } from '../../src/library/model.ts';
 import type { Album, Track } from '../../src/shared/types.ts';
+import { LOOSE, looseId } from '../../src/shared/loose.ts';
+import fs from 'node:fs';
 
 const album = (id: string, title: string, artist: string, year?: number, more: Partial<Album> = {}): Album => ({ id, source: 'local', title, artists: [artist], year, ...more });
 const track = (id: string, title: string, artist = '南屏', more: Partial<Track> = {}): Track => ({ id, source: 'local', title, artists: [artist], ...more });
@@ -92,3 +94,12 @@ test('what a service refused once is not written down: songs in hearts and playl
   assert.deepEqual(slimTrack({ ...no, ref: { why: 'vip', reason: '要会员' } }).ref, undefined);
   const old = readLibrary({ hearts: [{ ...no, at: 5 }], playlists: [{ id: 'own:1', title: '雨', at: 1, tracks: [no] }] }); assert.deepEqual(old.hearts, [{ ...clean, at: 5 }]); assert.deepEqual(old.playlists[0].tracks, [clean]);
 });
+test('whoever brings music hears what came: one song by its name, a whole record by its, and otherwise how much', () => {
+  const x = looseId(''), one = track('1', '晚风', '', { albumId: x }), two = track('2', '雨后', '', { albumId: x }), a = album('a', '潮汐表', '半岛来信', 2019, { trackCount: 2 }), a1 = track('a1', '热水壶', '半岛来信', { albumId: 'a' }), a2 = track('a2', '回声', '半岛来信', { albumId: 'a' });
+  const loose = album(x, LOOSE, '', undefined, { trackCount: 2 }), said = (had: string[], albums: Album[], tracks: Track[]) => whatCame(new Set(had), { albums, tracks });
+  assert.equal(said([], [loose], [one])!.text, '《晚风》放上唱片架了'); assert.equal(said(['1', '2'], [loose], [one, two]), null, 'nothing new, nothing to say');
+  const record = said(['1'], [a, loose], [a1, a2, one])!; assert.equal(record.text, '《潮汐表》放上唱片架了'); assert.equal(record.record, a); assert.equal(ids(record.songs), 'a1 a2');
+  const both = said([], [a, loose], [a1, a2, one, two])!; assert.equal(both.text, '1 张唱片和 2 首歌放上唱片架了'); assert.equal(both.record, undefined);
+  assert.equal(said([], [loose], [one, two])!.text, '2 首歌放上唱片架了', 'a sleeve of loose songs is not called a record'); assert.equal(said(['a1'], [a, loose], [a1, a2, one])!.text, '2 首歌放上唱片架了', 'one that joined its record is a song too');
+});
+test('the index of the built-in records says where nobody sings', () => { const cabin = resolveCabin(JSON.parse(fs.readFileSync('public/music/index.json', 'utf8')), 'http://x/'); assert.deepEqual(cabin.map((a) => [a.title, !!a.instrumental]), [['A Good Book', true], ['House in the Woods', true], ['The Simple Life', false]]); });

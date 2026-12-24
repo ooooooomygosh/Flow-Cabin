@@ -25,6 +25,9 @@ test('three days in a row, then about every third day, and never the end of it',
   assert.equal(pick(all, 'plan', at(6, 1), 0, true), 1, 'one that was taken out stays out'); assert.equal(pick(all, 'desk', at(2, 1), 0, true), null, 'too soon');
   const back = shots([], [{ no: 1, at: at(1, 1) }, { no: 1, at: at(4, 1) }]); assert.notEqual(back[0].id, back[1].id); assert.equal(lineOf(back[1], ''), CATS[0].says[0]); assert.equal(lineOf(back[0], ''), CATS[0].says[1]);
 });
+test('a picture with snow in its window turns up when snow lies', () => {
+  for (const white of [true, false]) { let had: Moment[] = []; for (let d = 0; d < 40; d++) { const now = at(1, 1) + d * 864e5, no = pick(had, 'desk', now, .5, true, white); if (no) had = [...had, { no, at: now }]; } assert.ok(had.every((m) => (CATS[m.no - 1].snow ?? white) === white)); assert.equal(had.length, CATS.filter((c) => (c.snow ?? white) === white).length); assert.ok(had.length >= 8); }
+});
 test('the newest first, four on a page, the first page free', () => {
   const list = shots([photo('a', 1), photo('b', 9), photo('c', 5)], [{ no: 2, at: 7 }, { no: 3, at: 8, gone: true }]); assert.deepEqual(list.map((s) => s.id), ['b', catId({ no: 2, at: 7 }), 'c', 'a']);
   assert.deepEqual(pages([]).map((p) => p.length), [0, 0]); assert.deepEqual(pages(list).map((p) => p.length), [0, 4]); const many = shots(Array.from({ length: 9 }, (_, i) => photo(`p${i}`, i + 1)), []); assert.deepEqual(pages(many).map((p) => p.length), [0, 4, 4, 1]);

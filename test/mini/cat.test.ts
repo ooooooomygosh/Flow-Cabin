@@ -10,6 +10,10 @@ registerHooks({ load: (url, ctx, next) => (url.endsWith('/stage/art.ts') ? { for
 const { Cat } = await import('../../src/mini/cat/cat.ts');
 const tick = () => { now += 1000 / 60; for (const [id, n] of [...naps]) if (n.at <= now) { naps.delete(id); n.f(); } for (const [id, f] of [...frames]) { frames.delete(id); f(now); } };
 
+test('an act whose drawings come late does not push aside what was begun after it', async () => {
+  let here = (_: boolean) => {}; const shown: string[] = [], view = { dog: false, keep: new Set(), book: { rigs: {} }, canvas: { getBoundingClientRect: () => ({ left: 0, top: 0, width: 200 }) }, has: (n: string) => n !== 'wash', need: (n: string) => (n === 'wash' ? new Promise<boolean>((ok) => { here = ok; }) : Promise.resolve(true)), draw: (_a: unknown, b: [string]) => shown.push(b[0]), close() {} }, cat = new Cat(view as never);
+  cat.follow(true); cat.act('wash'); tick(); cat.keys(1); tick(); assert.equal(cat.stands, 'type'); here(true); await new Promise((ok) => setImmediate(ok)); for (let i = 0; i < 120; i++) { tick(); if (i % 24 === 0) cat.keys(1); } assert.ok(shown.includes('type')); assert.ok(!shown.includes('wash') && !shown.includes('wave'), shown.join(' ')); cat.close();
+});
 test('hours of small acts, and still one picture of it at a time; none while its window is hidden', () => {
   let drawn = 0; const view = { dog: false, keep: new Set(), book: { rigs: {} }, has: () => true, need: async () => true, draw: () => drawn++, close() {} }, cat = new Cat(view as never); cat.tell({ playing: true });
   let most = 0; for (let i = 0; i < 60 * 60 * 20; i++) { const was = drawn; tick(); most = Math.max(most, drawn - was, frames.size + naps.size); } assert.equal(most, 1); assert.ok(drawn > 1000);

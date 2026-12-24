@@ -1,7 +1,8 @@
-// Beyond the window: time of day, weather and the sounds that belong to them.
+// Beyond the window: where it is, time of day and weather there, and the sounds that belong to it.
 import './outside.css';
-export { applyMix, canDoze, heard, initOutside, light, momentNow, night, outside, saveMix, setLevel, startDoze, stopDoze, toggleSound } from './store.ts';
+export { canDoze, chooseHour, chooseKind, heard, initOutside, letGo, levelOf, moveTo, night, onFlash, outside, pretend, setFollow, setLevel, startBed, startDoze, stopDoze, strike, toggleSound, weather } from './store.ts';
 export { minutesLeft } from './doze.ts';
-export { NAMES, inWords } from './mixes.ts';
-export { Evenings, Sky } from './panel.tsx';
-export { Marks, Scale, useKnob, type Mark } from './scale.tsx';
+export { NAMES, SLIDERS } from './words.ts';
+export { inWords } from './weather.ts';
+export { Marks, useKnob, type Mark } from './scale.tsx';
+export { Outside, Sign, openWindow } from './Window.tsx';

@@ -1,42 +1,26 @@
 // What lies on the painting of the room by the fire.
 import { useEffect, useRef, useState } from 'react';
-import { ambience, effect } from '../../ambience/index.ts';
+import { effect } from '../../ambience/index.ts';
 import { scene } from '../../scene/state.ts';
 import { shown, theStage } from '../../scene/look.ts';
 import { every } from '../../scene/beat.ts';
-import { Card, Pin } from '../../scene/pin.tsx';
-import { Evenings, Sky, minutesLeft, night, stopDoze } from '../../outside/index.tsx';
-import type { Box } from '../../stage/types.ts';
+import { Pin } from '../../scene/pin.tsx';
 import { burn, lightNow } from './hearth.ts';
 import { GLASS, fog } from './glass.ts';
 import { lantern } from './lantern.ts';
-import { Shelf, Tag, life } from './Shelf.tsx';
+import { Shelf, life } from './Shelf.tsx';
 import { steam } from '../brew/steam.ts';
-import { isCovered, room } from './state.ts';
 import './rest.css';
 
 export function View() {
-  const open = room.use((s) => s.open), things = shown.use((s) => s.at === 'rest' && !!s.art);
+  const things = shown.use((s) => s.at === 'rest' && !!s.art);
   useEffect(() => (things ? burn() : undefined), [things]); useEffect(() => (things ? lantern() : undefined), [things]);
   useEffect(() => (things ? steam('rest', [{ name: 'pot', at: [1066, 141], size: .46, power: () => life('cafe') * 1.5 }, { name: 'engine', at: [720, 118], size: .7, kind: 'puff', power: () => life('train') * 1.4 }]) : undefined), [things]);
-  useEffect(() => () => room.set({ open: null }), []);
-  useEffect(() => {
-    if (!open) return;
-    const key = (e: KeyboardEvent) => { if (e.key !== 'Escape' || document.querySelector('.menu,.dialog') || e.target instanceof HTMLInputElement) return; e.preventDefault(); e.stopPropagation(); room.set({ open: null }); };
-    // a click where nothing is puts the slip away; the things of the room can be used while it lies there
-    const down = (e: PointerEvent) => { const st = theStage(); if (st && e.target === st.canvas && !st.pick(e.clientX, e.clientY)) room.set({ open: null }); };
-    addEventListener('keydown', key, true); addEventListener('pointerdown', down, true); return () => { removeEventListener('keydown', key, true); removeEventListener('pointerdown', down, true); };
-  }, [open]);
   useStroke();
   return (
     <>
       <Glass />
       <Shelf />
-      {!open && <Tag />}
-      <Doors />
-      <Bedtime />
-      {open === 'window' && <Card at={[404, 468]} side="right" gap={4} quiet className="slip laid"><Sky /></Card>}
-      {open === 'books' && <Card at={[393, 660]} side="above" gap={6} quiet className="slip laid"><Evenings /></Card>}
     </>
   );
 }
@@ -70,20 +54,4 @@ function useStroke() {
     const move = (e: PointerEvent) => { const now = performance.now(), st = theStage(); if (!st || st.pick(e.clientX, e.clientY) !== 'cat') { way = 0; at = 0; return; } if (now - at > 500) way = 0; else way += Math.hypot(e.clientX - x, e.clientY - y); at = now; x = e.clientX; y = e.clientY; if (way > 420) { way = 0; st.strokeCat(); if (now - purred > 5200) { purred = now; effect('purr', .8); } } };
     cv.addEventListener('pointermove', move); return () => cv.removeEventListener('pointermove', move);
   }, []);
-}
-
-/** The painted things cannot be reached with the Tab key, so each has a door of its own for the keyboard. */
-const DOORS: [string, string, Box][] = [['window', '窗外的天气和时辰', [4, 52, 386, 496]], ['holder', '睡前，让火慢慢熄', [104, 508, 74, 90]], ['books', '存下的晚上', [280, 664, 226, 122]], ['tools', '把火盖上', [484, 412, 100, 256]]];
-function Doors() {
-  ambience.use((s) => s.levels); const until = night.use((s) => s.until), open = room.use((s) => s.open); room.use((s) => s.ash);
-  return <>{DOORS.map(([id, name, box]) => { const run = doing[id]?.(); return run && <Pin key={id} box={box} className="still door"><button type="button" aria-label={id === 'holder' && until ? '先不睡' : id === 'tools' && isCovered() ? '把火拨旺' : name} aria-expanded={id === 'window' || id === 'books' ? open === id : undefined} onClick={run} /></Pin>; })}</>;
-}
-/** Filled by the room (index.tsx): what a thing does right now, if anything. */
-export const doing: Record<string, (() => (() => void) | undefined) | undefined> = {};
-
-/** Everything is going out slowly. The slip lies under the candle that started it. */
-function Bedtime() {
-  const until = night.use((s) => s.until), [, tick] = useState(0);
-  useEffect(() => { if (until) return every(5000, () => tick((n) => n + 1)); }, [until]);
-  return until && <Card at={[140, 612]} side="below" gap={6} quiet className="slip bedtime"><span className="num">{minutesLeft(until, Date.now())} 分钟后都熄掉</span><button type="button" className="say" onClick={stopDoze}>先不睡</button></Card>;
 }

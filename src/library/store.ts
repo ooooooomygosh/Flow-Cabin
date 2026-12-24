@@ -4,8 +4,9 @@ import { toast } from '../lib/bus.ts';
 import { persist, saved } from '../lib/persist.ts';
 import { createStore } from '../lib/store.ts';
 import { peekTint, tintOf } from '../lib/tint.ts';
+import { isLoose } from '../shared/loose.ts';
 import type { Album, LibrarySnapshot, MusicErrorCode, Playlist, Track } from '../shared/types.ts';
-import { append, asPlaylist, byPlace, mergeV3, move, nameFor, readLibrary, resolveCabin, shelfItems, slimAlbum, slimTrack, withTracks, type OwnPlaylist, type ShelfItem, type ShelfSort, type TrackSort } from './model.ts';
+import { append, asPlaylist, byPlace, mergeV3, move, nameFor, putBack, readLibrary, resolveCabin, shelfItems, slimAlbum, slimTrack, withTracks, type OwnPlaylist, type ShelfItem, type ShelfSort, type TrackSort } from './model.ts';
 
 export type { OwnPlaylist } from './model.ts';
 export interface LibraryState {
@@ -37,7 +38,7 @@ export async function initLibrary(): Promise<void> {
   library.subscribe((s, p) => {
     if (s.local === p.local) return;
     if (s.local.scanning && !p.local.scanning) scan = Date.now(); // one scan is one arrival, however many snapshots it sends
-    note(s.local.albums, scan || Date.now()); if (!s.local.scanning) scan = 0;
+    note(s.local.albums, scan || Date.now(), !s.local.scanning); if (!s.local.scanning) scan = 0;
     if (s.local.albums !== p.local.albums) for (const a of p.local.albums) opened.delete(a.id);
   });
   const v3 = saved('v3-import');
@@ -52,9 +53,12 @@ export async function initLibrary(): Promise<void> {
 async function builtIn(): Promise<Album[]> {
   try { const r = await fetch('./music/index.json'); return r.ok ? resolveCabin(await r.json(), location.href) : []; } catch { return []; } // no music folder in this build
 }
-function note(albums: Album[], now: number): void {
+/** How many songs lay in each sleeve of loose ones when the shelf was last at rest. One that has got more is new again: what was just brought stands in front, not on a shelf from weeks ago. */
+let lay = new Map<string, number>();
+function note(albums: Album[], now: number, rests: boolean): void {
   const at = seen.get().at; let add: Record<string, number> | null = null;
-  for (const a of albums) if (!(a.id in at)) (add ??= {})[a.id] = now;
+  for (const a of albums) if (!(a.id in at) || (rests && (a.trackCount ?? 0) > (lay.get(a.id) ?? Infinity))) (add ??= {})[a.id] = now;
+  if (rests) lay = new Map(albums.filter((a) => isLoose(a.id)).map((a) => [a.id, a.trackCount ?? 0]));
   if (add) seen.set({ at: { ...at, ...add } });
 }
 
@@ -75,15 +79,15 @@ export function toggleHeart(t: Track): void { library.set((s) => ({ hearts: isHe
 export function heartAll(tracks: Track[]): void {
   const s = library.get(), have = heartIds(s.hearts), fresh = tracks.filter((t) => !have.has(t.id)), now = Date.now();
   if (fresh.length) library.set({ hearts: [...fresh.map((t, i) => ({ ...slimTrack(t), at: now - i })), ...s.hearts] });
-  else { const ids = new Set(tracks.map((t) => t.id)), before = s.hearts; library.set({ hearts: before.filter((h) => !ids.has(h.id)) }); toast(`取消喜欢 ${tracks.length} 首`, { label: '撤销', run: () => library.set({ hearts: before }) }); }
+  else { const ids = new Set(tracks.map((t) => t.id)), out = s.hearts.filter((h) => ids.has(h.id)); library.set({ hearts: s.hearts.filter((h) => !ids.has(h.id)) }); toast(`取消喜欢 ${tracks.length} 首`, { label: '撤销', run: () => library.set((n) => ({ hearts: [...n.hearts, ...out.filter((h) => !isHearted(h.id))].sort((x, y) => y.at - x.at) })) }); }
 }
 export function toggleShelf(a: Album): void {
   const s = library.get(), i = s.shelf.findIndex((x) => x.id === a.id);
   if (i >= 0) {
     const old = s.shelf[i]; library.set({ shelf: s.shelf.filter((x) => x.id !== a.id) });
-    toast(`取消收藏《${a.title}》`, { label: '撤销', run: () => { if (!isKept(old.id)) library.set((n) => ({ shelf: [...n.shelf, old].sort((x, y) => y.at - x.at) })); } }); return;
+    toast(`取消喜欢《${a.title}》`, { label: '撤销', run: () => { if (!isKept(old.id)) library.set((n) => ({ shelf: [...n.shelf, old].sort((x, y) => y.at - x.at) })); } }); return;
   }
-  library.set({ shelf: [slimAlbum(a, Date.now(), peekTint(a.cover)?.paint), ...s.shelf] }); toast(`《${a.title}》放上唱片架了`);
+  library.set({ shelf: [slimAlbum(a, Date.now(), peekTint(a.cover)?.paint), ...s.shelf] }); toast(a.source === 'qq' || a.source === 'netease' ? `喜欢《${a.title}》，放上唱片架了` : `喜欢《${a.title}》`);
   // The colour is needed for the spine even when the cover cannot be loaded later.
   if (a.cover && !peekTint(a.cover)) void tintOf(a.cover).then((t) => { if (peekTint(a.cover)) library.set((n) => ({ shelf: n.shelf.map((x) => (x.id === a.id ? { ...x, tint: t.paint } : x)) })); });
 }
@@ -104,13 +108,17 @@ export function createPlaylist(tracks: Track[] = [], title?: string): OwnPlaylis
 export function addToPlaylist(playlistId: string | null, tracks: Track[]): void {
   if (!tracks.length) return;
   if (playlistId === HEARTS) { const n = tracks.filter((t) => !isHearted(t.id)).length; if (n) heartAll(tracks); toast(n ? `喜欢了 ${n} 首` : '已经在喜欢的歌里了'); return; }
-  if (playlistId == null) { const p = createPlaylist(tracks); toast(`放进了新歌单《${p.title}》`, { label: '去看看', run: () => openList(p.id) }); return; }
+  if (playlistId == null) { const p = createPlaylist(tracks); toast(`放进了新歌单《${p.title}》`, { label: '起个名字', run: () => openList(p.id) }); return; }
   const p = library.get().playlists.find((x) => x.id === playlistId); if (!p) return;
   const r = append(p.tracks, tracks); if (!r.added) { toast(`《${p.title}》里已经有了`); return; }
-  const before = p.tracks; patch(p.id, (x) => ({ ...x, tracks: r.tracks })); toast(`${r.added > 1 ? `${r.added} 首` : ''}加进了《${p.title}》`, { label: '撤销', run: () => patch(p.id, (x) => ({ ...x, tracks: before })) });
+  const came = new Set(r.tracks.slice(p.tracks.length).map((t) => t.id)); patch(p.id, (x) => ({ ...x, tracks: r.tracks })); toast(`${r.added > 1 ? `${r.added} 首` : ''}加进了《${p.title}》`, { label: '撤销', run: () => patch(p.id, (x) => ({ ...x, tracks: x.tracks.filter((t) => !came.has(t.id)) })) });
+}
+/** Picking for one list, row by row: in, or out again when all of them are in. It says nothing, for the row shows it. */
+export function pickInto(id: string, tracks: Track[]): void {
+  const ids = new Set(tracks.map((t) => t.id)); patch(id, (p) => { const r = append(p.tracks, tracks); return { ...p, tracks: r.added ? r.tracks : p.tracks.filter((t) => !ids.has(t.id)) }; });
 }
 let openList = (_id: string): void => {};
-/** The pages tell the store how to show a playlist, so this file needs no navigation. */
+/** The pages tell the store how to show a new playlist, with the cursor in its name, so this file needs no navigation. */
 export const onOpenList = (f: (id: string) => void): void => { openList = f; };
 export function renamePlaylist(id: string, title: string): void { const t = title.trim().slice(0, 60); if (t) patch(id, (p) => ({ ...p, title: t })); }
 export function deletePlaylist(id: string): void {
@@ -124,7 +132,7 @@ export function removeFromPlaylist(id: string, trackIds: string[]): void {
   const gone = new Set(trackIds);
   if (id === HEARTS) { heartAll(library.get().hearts.filter((t) => gone.has(t.id))); return; }
   const p = library.get().playlists.find((x) => x.id === id); if (!p) return; const before = p.tracks;
-  patch(id, (x) => ({ ...x, tracks: x.tracks.filter((t) => !gone.has(t.id)) })); toast(`拿出了 ${before.length - before.filter((t) => !gone.has(t.id)).length} 首`, { label: '撤销', run: () => patch(id, (x) => ({ ...x, tracks: before })) });
+  patch(id, (x) => ({ ...x, tracks: x.tracks.filter((t) => !gone.has(t.id)) })); toast(`拿出了 ${before.length - before.filter((t) => !gone.has(t.id)).length} 首`, { label: '撤销', run: () => patch(id, (x) => ({ ...x, tracks: putBack(x.tracks, before, gone) })) });
 }
 
 // ---- opening -------------------------------------------------------------------------------------------------------
@@ -163,14 +171,6 @@ export async function loadPlaylist(id: string, again = false): Promise<Playlist>
   if (id === HEARTS || id.startsWith('own:')) { if (now) return now; throw gone(); }
   return once(id, async () => { try { const p = await bridge.music.playlist(id); return { ...p, cover: p.cover ?? now?.cover, tracks: p.tracks ?? [] }; } catch (e) { if (now?.tracks && !again) return now; throw e; } });
 }
-export async function openPlaylist(id: string): Promise<Playlist | null> { try { return await loadPlaylist(id); } catch { return null; } }
 
 // ---- folders -------------------------------------------------------------------------------------------------------
-/** Ask for a folder and report quietly what came of it. */
-export async function addFolder(): Promise<void> {
-  try { const before = library.get().local, s = await bridge.library.addFolder(); if (!s) return; library.set({ local: s }); if (bridge.platform === 'web') return; // the web build says what it did by itself
-    const tell = (l: LibrarySnapshot) => { if (l.tracks.length === before.tracks.length) toast('这个文件夹里没找到新的音乐'); };
-    if (!s.scanning) tell(s); else { const off = library.subscribe((n) => { if (!n.local.scanning) { off(); tell(n.local); } }); } }
-  catch { toast('这个文件夹打不开，看看有没有读取权限'); }
-}
-export async function rescan(): Promise<void> { try { library.set({ local: await bridge.library.rescan() }); } catch { toast('没能重新读一遍音乐文件夹'); } }
+export async function rescan(): Promise<void> { try { library.set({ local: await bridge.library.rescan() }); } catch { toast('没能重新读一遍，过一会儿再试'); } }

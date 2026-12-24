@@ -1,6 +1,7 @@
-// Gives the page `window.cabin`, exactly the Bridge interface and nothing else.
+// Gives the page `window.cabin`, exactly the Bridge interface with what only the desktop has, and nothing else.
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
-import type { Bridge, LibrarySnapshot, MediaCommand, RawLyrics, Track, UpdateState } from '../src/shared/types.ts';
+import type { Shell } from '../src/bridge/index.ts';
+import type { Bridge, LibrarySnapshot, MediaCommand, Presses, RawLyrics, Track, UpdateState } from '../src/shared/types.ts';
 
 type Answer = { ok: true; value: string | undefined } | { ok: false; code: string; message: string };
 interface Raw {
@@ -52,6 +53,7 @@ function install(raw: Raw): void {
   /** Songs are sent once; the albums get theirs here, as the same objects. */
   const whole = (s: LibrarySnapshot): LibrarySnapshot => { const by = new Map<string, Track[]>(); for (const t of s.tracks) if (t.albumId) { const l = by.get(t.albumId); if (l) l.push(t); else by.set(t.albumId, [t]); } for (const a of s.albums) a.tracks = by.get(a.id) ?? []; return (shelf = s); };
   const lib = async (name: string, ...args: unknown[]) => whole(await call<LibrarySnapshot>(name, ...args));
+  const paths = (files: File[]) => Array.from(files, (f) => raw.pathOf(f)).filter(Boolean);
   const maybe = async (name: string, ...args: unknown[]) => { const s = await call<LibrarySnapshot | null>(name, ...args); return s && whole(s); };
 
   raw.listen((name, text) => {
@@ -63,14 +65,14 @@ function install(raw: Raw): void {
     last.set(name, v); fire(name, v);
   });
 
-  const bridge: Bridge = {
+  const bridge: Shell = {
     platform: raw.platform, version: raw.version,
     store: {
       load: () => call('store.load'), save: async (key, value) => { open(await raw.save(key, JSON.stringify(value ?? null))); },
       backups: () => call('store.backups'), restore: (id) => call('store.restore', id), exportAll: (photos) => call('store.exportAll', photos), importAll: () => call('store.importAll'),
     },
     library: {
-      get: () => lib('library.get'), addFolder: () => maybe('library.addFolder'), addDropped: (files) => maybe('library.addDropped', Array.from(files, (f) => raw.pathOf(f)).filter(Boolean)),
+      get: () => lib('library.get'), addFolder: () => maybe('library.addFolder'), addDropped: (files) => maybe('library.addDropped', paths(files)), songsIn: (files) => call('library.songsIn', paths(files)),
       removeFolder: (path) => lib('library.removeFolder', path), rescan: () => lib('library.rescan'), onChange: on<LibrarySnapshot>('library'), reveal: (id) => send('library.reveal', id),
       ...{ moveFolder: (path: string) => maybe('library.moveFolder', path) },
     },
@@ -81,15 +83,17 @@ function install(raw: Raw): void {
       lyrics: (t) => call<RawLyrics | null>('music.lyrics', t), lyricCandidates: (t, query) => call('music.lyricCandidates', t, query),
     },
     window: {
-      mini: (open) => send('window.mini', open), isMini: raw.mini, place: (p) => send('window.place', p), through: (v) => send('window.through', v), onPointer: on<{ x: number; y: number }>('pointer'), fullscreen: (v) => send('window.fullscreen', v ?? null), minimize: () => send('window.minimize'), maximize: () => send('window.maximize'),
+      mini: (open) => send('window.mini', open), isMini: raw.mini, place: (p) => send('window.place', p), through: (v) => send('window.through', v), onPointer: on<{ x: number; y: number }>('pointer'), onKeys: on<Presses>('keys'), fullscreen: (v) => send('window.fullscreen', v ?? null), minimize: () => send('window.minimize'), maximize: () => send('window.maximize'),
       close: () => send('window.close'), show: () => send('window.show'), onVisible: state('visible', true), onFullscreen: state('fullscreen', false),
     },
+    sky: { now: (p) => call('sky.now', p), places: (q) => call('sky.places', q) },
     media: { onCommand: on<MediaCommand>('command'), nowPlaying: (n) => send('media.nowPlaying', n) },
     app: {
       openExternal: (url) => send('app.openExternal', url), autostart: (v) => call('app.autostart', v ?? null),
       update: { state: () => call('update.state'), check: () => call('update.check'), install: () => call('update.install'), onState: on<UpdateState>('update') },
       ready: () => send('app.ready'), notify: (title, body) => send('app.notify', title, body),
     },
+    showData: () => send('app.showData'),
   };
   Object.defineProperty(window, 'cabin', { value: bridge, enumerable: true });
 }

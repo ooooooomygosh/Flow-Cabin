@@ -14,54 +14,8 @@
   "dim"
  ],
  "layers": [
-  {
-   "id": "body",
-   "box": [
-    660.96,
-    323.95,
-    995.36,
-    527.72
-   ],
-   "pivot": [
-    1255,
-    424
-   ]
-  },
-  {
-   "id": "head",
-   "box": [
-    941.81,
-    5.22,
-    512.05,
-    717.13
-   ],
-   "pivot": [
-    1255,
-    424
-   ],
-   "face": {
-    "box": [
-     1048,
-     224,
-     211,
-     113
-    ]
-   }
-  },
-  {
-   "id": "cat",
-   "box": [
-    1297.11,
-    645.29,
-    374.89,
-    270.39
-   ],
-   "pivot": [
-    1540,
-    870
-   ]
-  }
- ],
+    {"id": "cat", "box": [1297.11, 645.29, 374.89, 270.39], "pivot": [1540, 870]}
+  ],
  "spots": {
   "label": {
    "quad": [
@@ -400,65 +354,6 @@
    ]
   ]
  },
- "clips": {
-  "tea": {
-   "file": "tea-*.ivf",
-   "box": [
-    440,
-    0,
-    1232,
-    940
-   ],
-   "frames": 105,
-   "fps": 20,
-   "hold": 52,
-   "rest": 3.4,
-   "lights": [
-    "night",
-    "day",
-    "dusk",
-    "dim"
-   ]
-  },
-  "stretch": {
-   "file": "stretch-*.ivf",
-   "box": [
-    440,
-    0,
-    1232,
-    940
-   ],
-   "frames": 73,
-   "fps": 18,
-   "hold": 36,
-   "rest": 1.6,
-   "lights": [
-    "night",
-    "day",
-    "dusk",
-    "dim"
-   ]
-  },
-  "look": {
-   "file": "look-*.ivf",
-   "box": [
-    440,
-    0,
-    1232,
-    940
-   ],
-   "frames": 25,
-   "fps": 18,
-   "hold": 12,
-   "rest": 2.4,
-   "lights": [
-    "night",
-    "day",
-    "dusk",
-    "dim"
-   ]
-  }
- },
  "steam": [
   [
    540,
@@ -471,5 +366,13 @@
   250,
   520,
   420
+ ],
+ "rig": true,
+ "green": [
+  "room-day.webp",
+  "room-dusk.webp",
+  "room-night.webp",
+  "room-dim.webp",
+  "mask.png"
  ]
 }

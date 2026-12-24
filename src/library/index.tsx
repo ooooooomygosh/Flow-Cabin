@@ -5,9 +5,10 @@ import { dress, player } from '../player/index.ts';
 import { initLibrary as start, library } from './store.ts';
 import { initTones } from './tones.ts';
 
-export { library, atHand, toggleHeart, useHearted, toggleShelf, useKept, addToPlaylist, createPlaylist, openAlbum, openPlaylist, addFolder, rescan, HEARTS, type LibraryState, type OwnPlaylist } from './store.ts';
+export { library, atHand, toggleHeart, useHearted, toggleShelf, useKept, addToPlaylist, createPlaylist, openAlbum, rescan, owned, HEARTS, type LibraryState, type OwnPlaylist } from './store.ts';
+export { addFiles, addFolder } from './arrive.ts';
 /** Standard menu entries for a track, shared by every list. */
-export { trackMenu, albumMenu } from './actions.ts';
+export { trackMenu, albumMenu, toAlbum, toArtist, playRecord } from './actions.ts';
 export { LibraryPage } from './LibraryPage.tsx';
 export { AlbumPage } from './AlbumPage.tsx';
 export { PlaylistPage } from './PlaylistPage.tsx';

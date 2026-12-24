@@ -10,7 +10,7 @@ export const problem = (code: string, message: string) => Object.assign(new Erro
 
 async function ask(path: string, q: Record<string, string>, get: Fetch): Promise<unknown> {
   let r: Response;
-  try { r = await get(`${API}${path}?${new URLSearchParams(q)}`, { signal: AbortSignal.timeout(9000) }); } catch { throw problem('offline', '连不上歌词网站'); }
+  try { r = await get(`${API}${path}?${new URLSearchParams(q)}`, { signal: AbortSignal.timeout(9000) }); } catch { throw problem('offline', '连不上歌词网站，看看网络'); }
   if (r.status === 404) return null;
   if (r.status === 429 || r.status >= 500) throw problem('busy', '歌词网站正忙，过一会儿再试');
   if (!r.ok) return null;

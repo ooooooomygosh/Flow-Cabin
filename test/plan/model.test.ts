@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { add, carry, change, dueBetween, isRound, leftovers, momentOf, nextOf, nudge, ofDay, order, remove, restore, revive, weekOf, type Item } from '../../src/plan/model.ts';
+import { add, carry, change, dueBetween, isRound, leftovers, momentOf, nextOf, nudge, ofDay, order, remove, restore, revive, same, weekOf, type Item } from '../../src/plan/model.ts';
 
 const D = '2026-12-23', at = (h: number, m = 0, d = 23) => new Date(2026, 11, d, h, m).getTime();
 const it = (id: string, p: Partial<Item> = {}): Item => ({ id, title: id, day: D, did: 0, ...p }), ids = (l: Item[]) => l.map((i) => i.id).join('');
@@ -33,10 +33,12 @@ test('what was left of yesterday', () => {
   const got = carry(l, leftovers(l, '', D), D); assert.equal(ids(ofDay(got, D)), 'dac'); assert.deepEqual(got.find((i) => i.id === 'a'), it('a', { want: 2, did: 1 }), 'rounds come along, the hour does not'); assert.equal(ofDay(got, '2026-12-22').length, 1);
 });
 test('what comes next', () => {
-  assert.equal(nextOf([], at(10)), null); assert.equal(nextOf([it('a', { doneAt: 1 }), it('b')], at(10))?.id, 'b'); assert.equal(nextOf([it('t', { time: '15:00' }), it('b')], at(10))?.id, 'b', 'the hour has not come');
-  assert.equal(nextOf([it('b'), it('t', { time: '15:00' })], at(14, 52))?.id, 't', 'nearly time'); assert.equal(nextOf([it('b'), it('u', { time: '16:00' }), it('t', { time: '15:00' })], at(17))?.id, 't', 'the earliest that is due'); assert.equal(nextOf([it('u', { time: '18:00' }), it('t', { time: '15:00' })], at(10))?.id, 't', 'only later things');
+  assert.equal(nextOf([], at(10)), null); assert.equal(nextOf([it('a', { doneAt: 1 }), it('b')], at(10))?.id, 'b'); for (const h of [10, 15, 17]) assert.equal(nextOf([it('t', { time: '15:00' }), it('b')], at(h))?.id, 'b', 'nobody sits down to an appointment');
+  assert.equal(nextOf([it('u', { time: '18:00' }), it('t', { time: '15:00' })], at(10))?.id, 't', 'only things with an hour: the first of them'); assert.equal(nextOf([it('t', { time: '15:00' })], at(15, 5))?.id, 't'); assert.equal(nextOf([it('t', { time: '15:00' })], at(15, 31)), null, 'its hour is over');
+  assert.equal(nextOf([it('a'), it('b')], at(10), 'b')?.id, 'b', 'what one was at last'); assert.equal(nextOf([it('a'), it('b', { doneAt: 1 })], at(10), 'b')?.id, 'a', 'unless it is ticked');
   assert.equal(nextOf([it('a')], at(2, 0, 24))?.id, 'a', 'two at night is still the 23rd'); assert.equal(nextOf([it('a', { day: '2026-12-24' })], at(10)), null);
 });
+test('one thing typed twice is one thing', () => { assert.ok(same('写论文 第三章', ' 写论文  第三章 ')); assert.ok(same('PPT 改稿', 'ppt 改稿')); assert.ok(!same('写论文', '写论文第三章')); });
 test('the moment of an item', () => {
   assert.equal(momentOf(D, '15:00'), at(15)); assert.equal(momentOf(D, '01:30'), at(1, 30, 24)); assert.equal(momentOf(D, '04:00'), at(4));
   const l = [it('a', { time: '10:00' }), it('b', { time: '10:05' }), it('c', { time: '10:00', doneAt: 1 }), it('d'), it('e', { time: '09:00', day: '2026-12-24' })];

@@ -2,6 +2,7 @@
 import { createStore } from '../lib/store.ts';
 import { persist } from '../lib/persist.ts';
 import { bridge } from '../bridge/index.ts';
+import { library } from '../library/store.ts';
 import { current, player } from '../player/index.ts';
 import type { RawLyrics, Track } from '../shared/types.ts';
 import { parseLyrics, type Parsed } from './parse.ts';
@@ -49,6 +50,8 @@ function show(id: string, parsed: Parsed, extra: Partial<LyricsState> = {}): voi
   lyrics.set({ trackId: id, status: parsed === 'instrumental' ? 'instrumental' : parsed ? 'ok' : 'none', data: parsed && parsed !== 'instrumental' ? parsed : null, failed: false, ...extra });
 }
 
+/** No words in a built-in record of which its index says that nobody sings there means there are none, not that they are missing. */
+const wordless = (t: Track): boolean => t.source === 'cabin' && !!library.get().cabin.find((a) => a.id === t.albumId)?.instrumental;
 async function load(t: Track | undefined): Promise<void> {
   const mine = ++turn;
   if (!t) { lyrics.set({ trackId: null, status: 'idle', data: null, offset: 0, failed: false }); return; }
@@ -56,9 +59,9 @@ async function load(t: Track | undefined): Promise<void> {
   if (own) { show(t.id, parseLyrics(own, hints(t)), { offset }); return; }
   const settle = (raw: RawLyrics | null) => {
     const p = raw && parseLyrics(raw, hints(t));
-    // The built-in records are instrumental: no words there means there are none, not that they are missing.
-    show(t.id, p ?? (t.source === 'cabin' ? 'instrumental' : null), { offset });
+    show(t.id, p ?? (wordless(t) ? 'instrumental' : null), { offset });
   };
+  if (wordless(t)) { settle(null); return; }
   if (fetched.has(t.id)) { settle(fetched.get(t.id)!); return; }
   lyrics.set({ trackId: t.id, status: 'loading', data: null, offset, failed: false });
   await new Promise((r) => setTimeout(r, 120)); // skipping through a record should not start a search per song
@@ -67,7 +70,7 @@ async function load(t: Track | undefined): Promise<void> {
     const raw = await bridge.music.lyrics(t);
     fetched.delete(t.id); fetched.set(t.id, raw); if (fetched.size > 40) fetched.delete(fetched.keys().next().value!);
     if (mine === turn) settle(raw);
-  } catch { if (mine === turn) lyrics.set({ status: t.source === 'cabin' ? 'instrumental' : 'none', data: null, failed: t.source !== 'cabin' }); }
+  } catch { if (mine === turn) lyrics.set({ status: wordless(t) ? 'instrumental' : 'none', data: null, failed: !wordless(t) }); }
 }
 /** The files have changed: words that were laid beside the song that is on are read at once. */
 async function relook(): Promise<void> {

@@ -1,5 +1,6 @@
 // What lies in the album and in which order. No page, no camera: tested in node.
 import { addDays, dayOf } from '../days/model.ts';
+import { recordId } from '../shared/loose.ts';
 import type { SceneId } from '../stage/types.ts';
 
 /** A photo the listener took. The picture itself is kept beside it (keep.ts). */
@@ -12,11 +13,11 @@ export const LONGEST = 40;
 /** Pages hold four prints. */
 export const PER = 4;
 
-/** What a friend would write under them, and the rooms they were caught in. The second line is for when a picture comes back. */
-export const CATS: { room: SceneId; says: [string, string] }[] = [
-  { room: 'desk', says: ['伸手去够你的杯子', '杯子早就空了，它还在够'] }, { room: 'desk', says: ['躺在本子上，叫也叫不走', '本子刚翻开，它就躺下了'] }, { room: 'desk', says: ['扒着窗户看雪，看了好久', '窗外有动静，它先看见的'] }, { room: 'plan', says: ['想把墙上的纸揭下来', '纸角翘起来了，是它干的'] },
+/** What a friend would write under them, and the rooms they were caught in. The second line is for when a picture comes back. `snow`: it lies outside in the picture, or the garden is green in it. */
+export const CATS: { room: SceneId; snow?: boolean; says: [string, string] }[] = [
+  { room: 'desk', snow: true, says: ['伸手去够你的杯子', '杯子早就空了，它还在够'] }, { room: 'desk', snow: true, says: ['躺在本子上，叫也叫不走', '本子刚翻开，它就躺下了'] }, { room: 'desk', snow: true, says: ['扒着窗户看雪，看了好久', '窗外有动静，它先看见的'] }, { room: 'plan', says: ['想把墙上的纸揭下来', '纸角翘起来了，是它干的'] },
   { room: 'shop', says: ['钻进唱片箱，假装自己是一张', '找了半天，原来在唱片箱里'] }, { room: 'shop', says: ['你挑唱片，它在灯下睡着了', '还没挑好，它已经睡了一觉'] }, { room: 'listen', says: ['想按住转着的唱片', '唱片转一圈，它的头也转一圈'] }, { room: 'listen', says: ['挨着你睡着了', '一首歌没放完就睡着了'] },
-  { room: 'rest', says: ['炉子前最暖的地方是它的', '烤得暖烘烘的，摸上去发烫'] }, { room: 'brew', says: ['凑过去闻了闻点心', '点心少了一角，它不承认'] }, { room: 'train', says: ['看山往后跑，看呆了', '过了隧道，它还趴在窗边'] }, { room: 'roof', says: ['坐在栏杆上看别人家的灯', '对面又亮了一盏，它盯着看'] },
+  { room: 'rest', snow: false, says: ['炉子前最暖的地方是它的', '烤得暖烘烘的，摸上去发烫'] }, { room: 'brew', snow: true, says: ['凑过去闻了闻点心', '点心少了一角，它不承认'] }, { room: 'train', snow: true, says: ['看山往后跑，看呆了', '过了隧道，它还趴在窗边'] }, { room: 'roof', snow: true, says: ['坐在栏杆上看别人家的灯', '对面又亮了一盏，它盯着看'] },
   { room: 'days', says: ['抽屉里暖和，它先占了', '抽屉关不上，里面有它'] }, { room: 'days', says: ['睡在相册上，今天翻不成了', '相册又给它当了枕头'] },
 ];
 
@@ -38,10 +39,11 @@ export function readMoments(v: unknown): Moment[] {
 /** A number from 0 to 1 that stays the same all day. */
 const luck = (day: string): number => { let h = 2166136261; for (const c of `cat ${day}`) h = Math.imul(h ^ c.charCodeAt(0), 16777619); h = Math.imul(h ^ (h >>> 15), 2246822507); return ((h ^ (h >>> 13)) >>> 0) / 2 ** 32; };
 /** Which moment turns up now, if any: one a day at most. The first three come at once, later ones about every third day. Each picture once, and rather one from the
- *  room one is in; when all have been there, one may come back after sixty days. `r` is 0…1. */
-export function pick(had: Moment[], room: SceneId, now: number, r: number, lucky = luck(dayOf(now)) < .35): number | null {
+ *  room one is in; when all have been there, one may come back after sixty days. `r` is 0…1.
+ *  `white`: snow lies now. A picture with another season in its window waits for it. */
+export function pick(had: Moment[], room: SceneId, now: number, r: number, lucky = luck(dayOf(now)) < .35, white?: boolean): number | null {
   const today = dayOf(now); if (had.some((m) => dayOf(m.at) === today) || (had.length >= 3 && !lucky)) return null; const long = addDays(today, -60);
-  const all = CATS.map((c, i) => ({ no: i + 1, room: c.room })), fresh = all.filter((c) => !had.some((m) => m.no === c.no)), left = fresh.length ? fresh : all.filter((c) => had.every((m) => m.no !== c.no || (!m.gone && dayOf(m.at) <= long))), here = left.filter((c) => c.room === room), from = here.length ? here : left;
+  const all = CATS.map((c, i) => ({ no: i + 1, room: c.room, snow: c.snow })).filter((c) => white == null || c.snow == null || c.snow === white), fresh = all.filter((c) => !had.some((m) => m.no === c.no)), left = fresh.length ? fresh : all.filter((c) => had.every((m) => m.no !== c.no || (!m.gone && dayOf(m.at) <= long))), here = left.filter((c) => c.room === room), from = here.length ? here : left;
   return from.length ? from[Math.min(from.length - 1, Math.floor(r * from.length))].no : null;
 }
 export const catId = (m: Moment): string => `cat-${m.no}-${m.at.toString(36)}`;
@@ -69,5 +71,5 @@ export function askew(id: string): number { let h = 7; for (const c of id) h = (
 
 /** Has the whole record been heard? `done` are the songs that ran to their end since it was put on. */
 export function wholeRecord(done: ReadonlySet<string>, queue: { id: string; albumId?: string }[], last: { id: string; albumId?: string }): boolean {
-  if (!last.albumId) return false; const own = queue.filter((t) => t.albumId === last.albumId); return own.length >= 3 && own.every((t) => done.has(t.id));
+  if (!recordId(last)) return false; const own = queue.filter((t) => t.albumId === last.albumId); return own.length >= 3 && own.every((t) => done.has(t.id));
 }

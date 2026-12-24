@@ -55,10 +55,10 @@ export function BigRecord({ day, size, now, label, lit, from, onPlay, onPoint }:
 
 function Reading({ day, arc, x, y }: { day: Day; arc: Arc; x: number; y: number }) {
   const ref = useRef<HTMLDivElement>(null), play = arc.kind === 'play' ? day.plays[arc.i] : null, span = arc.kind === 'focus' ? day.focus[arc.i] : null;
-  useLayoutEffect(() => { const el = ref.current!, r = el.getBoundingClientRect(), left = x + 18 + r.width > innerWidth - 10 ? x - r.width - 14 : x + 18; el.style.transform = `translate(${Math.round(left)}px, ${Math.round(Math.max(10, Math.min(innerHeight - r.height - 10, y - r.height / 2)))}px)`; });
+  useLayoutEffect(() => { const el = ref.current; if (!el) return; /* what was pointed at is gone: a stretch that was too short to be kept */ const r = el.getBoundingClientRect(), left = x + 18 + r.width > innerWidth - 10 ? x - r.width - 14 : x + 18; el.style.transform = `translate(${Math.round(left)}px, ${Math.round(Math.max(10, Math.min(innerHeight - r.height - 10, y - r.height / 2)))}px)`; });
   if (!play && !span) return null;
   const end = span ? (span.parts?.at(-1) ?? [span.at, span.sec]) : null;
   return createPortal(
     <div ref={ref} className="dy-read">{play ? <><span className="dy-thumb" style={{ background: play.tint }}>{play.track.cover && <img src={play.track.cover} alt="" />}</span><p><b className="clip">{play.track.title}</b><span className="clip num">{clock(play.at)}　{names(play.track.artists)}</span></p></>
-      : <p><b className="clip gold">{span!.note || '专注'}</b><span className="num">{clock(span!.at)} 到 {clock(end![0] + end![1] * 1000)}　{minutes(span!.sec / 60)}</span></p>}</div>, document.body);
+      : <p><b className="clip gold">{span!.note || '专注'}</b><span className="num">{span!.sec < 60 ? `${clock(span!.at)} 开始` : `${clock(span!.at)} 到 ${clock(end![0] + end![1] * 1000)}　${minutes(span!.sec / 60)}`}</span></p>}</div>, document.body);
 }

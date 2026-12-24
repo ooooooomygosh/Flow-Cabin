@@ -19,7 +19,7 @@ export interface Look {
   /** The song's own numbers, always the same for one song. Its length in seconds. */
   own(i: number): number; len: number; id: string;
   /** Light in the rooms; snow and wind outside; how the flame of the room burns (−1…1). */
-  light: Light; snow: number; wind: number; flame: number; calm: boolean;
+  light: Light; snow: number; wind: number; flame: number; calm: boolean; /** Snow lies: 0 none … 1 all of it. It comes and goes as slowly as in the rooms. */ white: number;
   /** Pixels of the screen in one of the window. */
   d: number;
 }
@@ -31,7 +31,7 @@ export interface Hand {
   /** Room to the left of the song's beginning, where the traveller stands when it begins; how far the traveller reaches to both sides and up, for the time over it. */
   lead?: number; body: [left: number, right: number, up: number]; /** How far the time stands over the line elsewhere, if there is something in its way. */ air?: number; /** Where the time stands beside the traveller instead of over it. */ aside?: number;
   /** How far its path runs off the line at x. */ path?(l: Look, x: number): number;
-  still(l: Look): void; live(l: Look): void; /** It moves with the music: `beat` and `loud` are read for it. */ hears?: true;
+  still(l: Look): void; live(l: Look): void; /** It moves with the music: `beat` and `loud` are read for it. */ hears?: true; /** In winter snow lies on it: it is drawn again while `white` changes. */ winter?: true;
   /** Milliseconds until it looks different by itself. Infinity: only when the song has moved. */
   next(l: Look): number;
   /** Light it gives to the glass round it: how much, which colour, and where, seen from the point on the line. */

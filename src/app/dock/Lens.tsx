@@ -20,15 +20,15 @@ function bend(w: number, h: number): string {
 const made = new Map<string, string>(), bent = (w: number, h: number): string => { const k = `${w}x${h}`; let u = made.get(k); if (!u) { if (made.size > 24) made.clear(); made.set(k, (u = bend(w, h))); } return u; };
 /** How much of the light of the page comes through, from black to white. */
 const Tone = ({ r, g, b, result }: { r: string; g: string; b: string; result: string }) => <feComponentTransfer result={result}><feFuncR type="table" tableValues={r} /><feFuncG type="table" tableValues={g} /><feFuncB type="table" tableValues={b} /></feComponentTransfer>;
-function useBend(id: string) {
+function useBend() {
   const img = useRef<SVGFEImageElement>(null);
   useEffect(() => {
-    const el = document.querySelector<HTMLElement>(`.lens.${id}`)!, f = img.current!; let t: ReturnType<typeof setTimeout> | undefined;
+    const el = document.querySelector<HTMLElement>('.dock .lens')!, f = img.current!; let t: ReturnType<typeof setTimeout> | undefined;
     const see = () => { const w = Math.round(el.offsetWidth), h = Math.round(el.offsetHeight); if (w < 40 || h < 40) return; f.setAttribute('width', String(w)); f.setAttribute('height', String(h)); clearTimeout(t); t = setTimeout(() => f.setAttribute('href', bent(w, h)), 60); }; // while it grows the last one is stretched
     f.setAttribute('href', bent(380, 52)); const o = new ResizeObserver(see); o.observe(el); see(); return () => { clearTimeout(t); o.disconnect(); };
-  }, [id]);
+  }, []);
   // what is dark stays clear and keeps its own colour: on a blue page the glass is blue. Bright paper turns to amber in it, not to grey, and behind the words it never gets brighter than they need. The rim holds no words: there the light of the page gathers
-  return <filter id={`bend-${id}`} x="0" y="0" width="100%" height="100%" filterUnits="objectBoundingBox" primitiveUnits="userSpaceOnUse" colorInterpolationFilters="sRGB">
+  return <filter id="bend" x="0" y="0" width="100%" height="100%" filterUnits="objectBoundingBox" primitiveUnits="userSpaceOnUse" colorInterpolationFilters="sRGB">
     <feImage ref={img} x="0" y="0" width="380" height="52" preserveAspectRatio="none" result="map" />
     <feGaussianBlur in="SourceGraphic" stdDeviation="2.4" result="near" /><feDisplacementMap in="near" in2="map" scale={FAR} xChannelSelector="R" yChannelSelector="G" /><Tone r=".016 .212 .305 .475 .800 1.00" g=".014 .200 .250 .375 .655 .880" b=".012 .196 .230 .300 .520 .730" result="clear" />
     <feGaussianBlur in="SourceGraphic" stdDeviation="4.4" result="soft" /><feDisplacementMap in="soft" in2="map" scale={FAR} xChannelSelector="R" yChannelSelector="G" /><Tone r=".016 .206 .266 .322 .380 .440" g=".014 .194 .210 .240 .284 .328" b=".012 .190 .186 .180 .205 .236" result="calm" />
@@ -37,6 +37,6 @@ function useBend(id: string) {
   </filter>;
 }
 export function Lens() {
-  useEffect(() => { dock.size(innerWidth, innerHeight); }, []); const a = useBend('a'), b = useBend('b');
-  return <><svg className="dk-bends" width="0" height="0" aria-hidden="true"><defs>{a}{b}</defs></svg><div className="lens a" ref={hold('lensA')}><div className="dk-pool"><i ref={hold('ripple')} /></div></div><div className="lens b" ref={hold('lensB')} /><i className="dk-bead" ref={hold('bead')} /></>;
+  useEffect(() => { dock.size(innerWidth, innerHeight); }, []); const bend = useBend();
+  return <><svg className="dk-bends" width="0" height="0" aria-hidden="true"><defs>{bend}</defs></svg><div className="lens" ref={hold('lens')}><div className="dk-pool"><i ref={hold('ripple')} /></div></div><i className="dk-bead" ref={hold('bead')} /></>;
 }

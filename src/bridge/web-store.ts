@@ -34,10 +34,10 @@ async function replaceAll(docs: Record<string, unknown>): Promise<void> {
 /** The same file the desktop writes (electron/store/backups.ts), gzipped or not, so a cabin can move between the two. */
 async function unpack(f: Blob): Promise<{ docs: Record<string, unknown>; photos?: unknown[] }> {
   let v: { app?: string; kind?: string; format?: number; docs?: unknown; photos?: unknown } | null = null;
-  try { const h = new Uint8Array(await f.slice(0, 2).arrayBuffer()), zip = h[0] === 0x1f && h[1] === 0x8b; v = JSON.parse(await (zip ? new Response(f.stream().pipeThrough(new DecompressionStream('gzip'))).text() : f.text())); } catch { throw new Error('这个文件读不出来，可能没有下载完整'); }
-  if (v?.app !== 'flow-cabin' || v.kind !== 'backup' || !v.docs || typeof v.docs !== 'object' || Array.isArray(v.docs)) throw new Error('这不是心流小屋的备份文件');
+  try { const h = new Uint8Array(await f.slice(0, 2).arrayBuffer()), zip = h[0] === 0x1f && h[1] === 0x8b; v = JSON.parse(await (zip ? new Response(f.stream().pipeThrough(new DecompressionStream('gzip'))).text() : f.text())); } catch { throw new Error('这个文件读不出来，可能不完整，换一份试试'); }
+  if (v?.app !== 'flow-cabin' || v.kind !== 'backup' || !v.docs || typeof v.docs !== 'object' || Array.isArray(v.docs)) throw new Error('这不是心流小屋的备份文件，换一份试试');
   if (v.format !== 1) throw new Error('这份备份来自更新的版本，刷新页面再试');
-  const docs = Object.fromEntries(Object.entries(v.docs).filter(([, x]) => x && typeof x === 'object')); if (!Object.keys(docs).length) throw new Error('这份备份是空的'); return { docs, ...(Array.isArray(v.photos) && { photos: v.photos }) };
+  const docs = Object.fromEntries(Object.entries(v.docs).filter(([, x]) => x && typeof x === 'object')); if (!Object.keys(docs).length) throw new Error('这份备份是空的，换一份试试'); return { docs, ...(Array.isArray(v.photos) && { photos: v.photos }) };
 }
 export const webStore = {
   async load() {
@@ -47,7 +47,7 @@ export const webStore = {
   },
   async save(key: string, value: unknown) { if (!frozen) await write(key, value); },
   async backups(): Promise<BackupInfo[]> { return (await idb.all<Backup>('backups').catch(() => [])).map(({ id, at, bytes, reason }) => ({ id, at, bytes, reason })).sort((a, b) => b.at - a.at); },
-  async restore(id: string) { const b = await idb.get<Backup>('backups', id); if (!b) throw new Error('这份备份已经不在了'); await replaceAll(b.docs); },
+  async restore(id: string) { const b = await idb.get<Backup>('backups', id); if (!b) throw new Error('这份备份已经不在了，换一份试试'); await replaceAll(b.docs); },
   async exportAll(photos: unknown[] = []) {
     const text = JSON.stringify({ app: 'flow-cabin', kind: 'backup', format: 1, version: '4.0.0', at: Date.now(), docs: await read(), ...(photos.length && { photos }) }), a = document.createElement('a'), u = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
     a.href = u; a.download = `心流小屋 ${dayKey()}.json`; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 30_000); return true;

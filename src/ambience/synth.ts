@@ -298,5 +298,9 @@ export const SHOTS: Record<EffectId, Shot> = {
     const n = o[0].length, rough = drift(0.95, 42, r), sweep = (t: number) => (t < 0.62 ? Math.sin((Math.PI * t) / 0.62) ** 1.6 : 0), x = wide(n, r, 0.5, (y) => shape(svf(svf(y, 'band', (t) => 1100 + 2300 * Math.sin(Math.PI * Math.min(1, t / 0.7)), 0.8, sr, 0), 'low', 3700, 0.6, sr, 0), (t) => sweep(t) * (0.35 + 0.9 * rough(t)))); add(o, x);
     for (let i = 0; i < 16; i++) put(o, strike(octaves(r, 900, 2800), 0.002, 0.001, r, sr), between(r, 0.08, 0.55) * sr, 0.12 * uneven(r, 0.5), between(r, -0.3, 0.3), sr); put(o, strike(260, 0.016, 0.004, r, sr), 0.63 * sr, 0.5, 0.15, sr); room(o, 0.3, 0.4, 2600, 0.15, sr);
   }),
-  cup: shot(0.9, 0.24, (o, sr, r) => { for (const [t, g] of [[0.01, 1], [0.062, 0.34], [0.094, 0.13]] as const) { clay(o, t * sr, 1480, 0.5 * g, 0.12, sr); put(o, strike(1900, 0.002, 0.0008, r, sr), t * sr, 0.35 * g, 0.12, sr); put(o, strike(185, 0.03, 0.004, r, sr), t * sr, 0.9 * g, 0, sr); } both(o, (x) => low1(x, 4200, sr)); room(o, 0.4, 0.5, 2400, 0.2, sr); }),
+  // Far away: no crack, only the long rolling behind the hills. A dozen swells, the first the strongest, and the higher ones die first.
+  thunder: shot(9, 0.38, (o, sr, r) => {
+    const n = o[0].length, sec = n / sr, swells = Array.from({ length: 12 }, (_, i) => ({ at: i ? between(r, 0.25, 5.2) : 0.12, up: between(r, 0.09, 0.4), down: between(r, 0.4, 1.3), g: i ? between(r, 0.18, 0.7) : 1 })), roll = (t: number) => { let v = 0; for (const s of swells) { const u = t * sec - s.at; if (u > 0) v += s.g * (1 - Math.exp(-u / s.up)) * Math.exp(-u / s.down); } return v * Math.min(1, (1 - t) * 3); };
+    add(o, wide(n, r, 0.55, (x) => shape(svf(high1(x, 28, sr), 'low', (t) => 70 + 240 * Math.exp(-t * 5), 0.7, sr, 0), roll))); add(o, wide(n, r, 0.4, (x) => shape(svf(high1(x, 120, sr), 'low', (t) => 240 + 520 * Math.exp(-t * 9), 0.6, sr, 0), (t) => roll(t) * Math.exp(-t * 6))), 0.5); room(o, 2.2, 1.6, 700, 0.35, sr);
+  }),
 };

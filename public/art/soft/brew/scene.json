@@ -352,5 +352,10 @@
   "bottom": 805.0,
   "left": 532.7,
   "right": 731.9
- }
+ },
+ "green": [
+  "room-day.webp",
+  "room-dusk.webp",
+  "room-night.webp"
+ ]
 }

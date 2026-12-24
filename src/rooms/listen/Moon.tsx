@@ -1,45 +1,28 @@
-// The moon in the window: pointed at it says how long the music goes on, a click brings the slip for it.
-// While a time is set it wanes, from the full moon that is painted there to a sickle when the music stops.
+// The moon in the window. While the music has a time to end it wanes, from the full moon that is painted there to a sickle when all falls silent.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { createStore } from '../../lib/store.ts';
 import { moonPath } from '../../lyrics/moon.ts';
 import { player } from '../../player/index.ts';
 import { onMap } from '../../scene/look.ts';
 import { every } from '../../scene/beat.ts';
-import { Card, Pin } from '../../scene/pin.tsx';
-import { hourNow, lightAt, scene } from '../../scene/state.ts';
+import { Pin } from '../../scene/pin.tsx';
+import { hourNow, roomLight, scene } from '../../scene/state.ts';
 import type { StyleId } from '../../stage/types.ts';
-import { useAway } from './away.ts';
-import { SleepWords } from './Sleep.tsx';
-import { bed, bedSays, gone } from './sleep.ts';
+import { bed, gone, left } from './sleep.ts';
 
-export const moon = createStore<{ open: boolean }>({ open: false });
-const close = () => moon.set({ open: false });
-/** The pane it hangs in, in picture pixels. */
-const PANE = [1512, 0, 110, 156] as const;
 /** Painted: middle and radius of the moon, and the sky just beside it and further off. */
 type Sky = 'night' | 'dim'; const PAINTED: Record<StyleId, Record<Sky, [x: number, y: number, r: number, near: string, far: string]>> = {
   ink: { night: [1559.6, 47.9, 24.3, '67 85 122', '45 65 104'], dim: [1560.6, 47, 24.6, '44 74 126', '26 49 94'] },
   soft: { night: [1560.6, 49.2, 25.7, '72 77 87', '50 62 80'], dim: [1561.6, 49.9, 26.5, '44 75 120', '27 50 90'] },
 };
 /** Only painted when it is dark. */
-const useSky = (): Sky | null => scene.use((s) => { const l = lightAt(hourNow(s.hour)); return l !== 'day' && !s.lamp ? 'dim' : l === 'night' ? 'night' : null; });
+const useSky = (): Sky | null => scene.use((s) => { const l = roomLight(hourNow(s.hour)); return l === 'dim' || l === 'night' ? l : null; });
 
-export function Moon() {
-  const { open } = moon.use(), sky = useSky(), pane = useRef<HTMLButtonElement>(null), slip = useRef<HTMLDivElement>(null), [near, setNear] = useState(false);
-  useAway(open, [slip, pane], close, moon); useEffect(() => close, []);
-  return <>
-    {sky && <><Wane sky={sky} /><Pin box={[...PANE]} className="li-pane"><button ref={pane} type="button" aria-label={bedSays()} aria-expanded={open} onPointerEnter={() => setNear(true)} onPointerLeave={() => setNear(false)} onFocus={(e) => setNear(e.currentTarget.matches(':focus-visible'))} onBlur={() => setNear(false)} onClick={() => moon.set({ open: !open })} /></Pin>
-      {near && !open && <Says />}</>}
-    {open && <Card at={[1512, 104]} side="left" gap={0} quiet className="slip li-slip li-moon"><SleepWords slip={slip} onDone={close} /></Card>}
-  </>;
-}
-function Says() { useSlow(); return <Card at={[1560, 80]} side="below" gap={12} quiet className="li-says">{bedSays()}</Card>; }
+export function Moon() { const sky = useSky(); useSlow(); return sky && left() != null ? <Wane sky={sky} /> : null; }
 /** Looks again every few seconds: nothing else tells that time has passed. */
 function useSlow(): void { const [, again] = useState(0); player.use((s) => s.sleep); bed.use((b) => b.record); useEffect(() => every(5000, () => again((n) => n + 1)), []); }
 
 function Wane({ sky }: { sky: Sky }) {
-  const style = scene.use((s) => s.style), ref = useRef<HTMLCanvasElement>(null), [x, y, r, near, far] = PAINTED[style][sky], R = r + 26; useSlow();
+  const style = scene.use((s) => s.style), ref = useRef<HTMLCanvasElement>(null), [x, y, r, near, far] = PAINTED[style][sky], R = r + 26;
   const p = Math.round(gone() * 200) / 200;
   useLayoutEffect(() => {
     const c = ref.current!, draw = (k: number) => {

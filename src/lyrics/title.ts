@@ -21,3 +21,14 @@ export function shorten(name: string, max: number): string {
   if (ems(name) <= max) return name; let s = ''; for (const c of name) { if (ems(s + c) > max - 1) break; s += c; }
   const cut = s.replace(/[\s/,，、·\-–—]*\S*$/u, ''); return `${(![...s.slice(-1)].some(isCJK) && ems(cut) > max / 2 ? cut : s).trim()}…`;
 }
+const SMALL = /^[的地得了着过吗呢吧啊们里上下中]$/u;
+/** The same name with its words held together (U+2060), so that a narrow wall breaks 写给 / 晚风的信 and not 写给晚 / 风的信. A small word stays with the one before it,
+ *  and single signs in a row stay together: mostly they are a word the browser does not know. The last sign never stands on a row of its own. */
+export function whole(name: string): string {
+  if (!isCJK(name) || typeof Intl.Segmenter !== 'function') return name; let out = '', run = 0, lone = false; // how many signs hang together already, 0: a new row may begin here
+  for (const { segment: w, index } of new Intl.Segmenter('zh', { granularity: 'word' }).segment(name)) {
+    const a = [...w], small = SMALL.test(w); if (!isCJK(w) || a.length > 5) { out += w; run = 0; continue; }
+    const last = index + w.length === name.length, on = (run > 0 && (small || (a.length === 1 && lone && run < 3))) || (last && a.length === 1 && isCJK(name[index - 1] ?? '')); out += (on ? '\u2060' : '') + a.join('\u2060'); run = small ? 0 : on ? run + a.length : a.length; lone = a.length === 1;
+  }
+  return out;
+}

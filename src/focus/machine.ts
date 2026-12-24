@@ -6,7 +6,7 @@ export const MIN = 60_000;
 export const LEAST = 5, MOST = 240;
 /** Shorter sessions leave no trace. Seconds. */
 export const RECORDED_FROM = 60;
-/** How long the end of a session waits for a choice before the break starts by itself. */
+/** How long the end of a session waits for an answer before the break starts by itself, where somebody has switched that on. */
 export const CHOICE = 30_000;
 /** The state is stamped this often while something runs, so a crash or a power cut loses no more than this. */
 export const BEAT = 20_000;
@@ -32,7 +32,7 @@ export interface Run {
   round: number;
   /** When the end was announced, null before that. */
   rangAt: number | null;
-  /** Chose to go on past the end, so the break does not start by itself. */
+  /** Chose to go on past the end: from there on it counts, and the break does not start by itself. */
   stay: boolean;
   /** Finished pauses as [from, to], epoch ms. */
   cuts: [number, number][];
@@ -48,7 +48,8 @@ export type Happened =
   /** `planned` is in seconds, like `seconds`. `parts` are the stretches between pauses as [epoch ms, seconds]. */
   | { type: 'focus:end'; startedAt: number; seconds: number; planned: number | null; note: string; finished: boolean; parts: [number, number][] }
   | { type: 'break:start'; minutes: number }
-  | { type: 'break:end' }
+  /** `out`: it ran out by itself. Otherwise somebody ended it. */
+  | { type: 'break:end'; out: boolean }
   | { type: 'ring'; what: 'focus' | 'break' };
 export interface Step { run: Run; happened: Happened[] }
 
@@ -70,8 +71,10 @@ export function read(r: Run, now: number): { elapsed: number; left: number | nul
   return { elapsed, left: Math.ceil((r.length * 1000 - ms) / 1000) || 0, progress: r.length ? Math.min(1, ms / 1000 / r.length) : 1 };
 }
 /** The moment the plan is fulfilled, if nothing is paused again. */
-const dueAt = (r: Run) => (r.length == null ? Infinity : r.startedAt + r.held + r.length * 1000);
+export const dueAt = (r: Run) => (r.length == null ? Infinity : r.startedAt + r.held + r.length * 1000);
 
+/** The end has rung and nobody has answered yet. */
+export const waits = (r: Pick<Run, 'mode' | 'rangAt' | 'stay' | 'pausedAt'>): boolean => r.mode === 'focus' && r.rangAt != null && !r.stay && r.pausedAt == null;
 /** The stretches that were really worked, with pauses cut out. */
 export function parts(r: Run, end: number): [number, number][] {
   const out: [number, number][] = []; let from = r.startedAt;
@@ -81,7 +84,9 @@ export function parts(r: Run, end: number): [number, number][] {
   return out;
 }
 
-function close(r: Run, at: number): Step {
+/** The answer to the bell may take an hour, and that hour was not work: without a word the plan was enough. */
+function close(r: Run, now: number): Step {
+  const at = waits(r) ? Math.min(now, dueAt(r)) : now;
   const end = r.pausedAt == null ? at : Math.min(at, r.pausedAt), seconds = Math.round(elapsedMs({ ...r, pausedAt: null }, end) / 1000);
   // A pause still open has not been added to `held`, so measuring up to its start is already right.
   const finished = r.length == null || seconds >= r.length, counts = finished && seconds >= (r.length == null ? COUNT_ROUND : RECORDED_FROM);
@@ -91,7 +96,7 @@ function close(r: Run, at: number): Step {
 /** Ends whatever is running. A session is handed over for the record; a break just ends. */
 export function stop(r: Run, now: number): Step {
   if (r.mode === 'focus') return close(r, now);
-  if (r.mode === 'break') return step({ ...IDLE, note: r.note, round: r.round, seenAt: now, endedAt: now }, { type: 'break:end' });
+  if (r.mode === 'break') return step({ ...IDLE, note: r.note, round: r.round, seenAt: now, endedAt: now }, { type: 'break:end', out: false });
   return step(r);
 }
 
@@ -120,14 +125,6 @@ export function resume(r: Run, now: number): Step {
 /** Go on past the end: nothing starts by itself any more. */
 export const keepGoing = (r: Run): Step => (r.mode === 'focus' ? step({ ...r, stay: true }) : step(r));
 
-/** Change the plan of a running session. It cannot end before now: the least is the next whole five minutes. */
-export function stretch(r: Run, now: number, minutes: number): Step {
-  if (r.mode !== 'focus') return step(r);
-  const done = elapsedMs(r, now) / MIN, least = Math.min(MOST, Math.max(LEAST, (Math.floor(done / 5) + 1) * 5)), m = Math.max(clampMinutes(minutes), least);
-  if (m <= done) return step(r); // past four hours there is nothing left to set
-  return step({ ...r, length: m * 60, rangAt: null, stay: false });
-}
-
 /** Move the whole session along the clock, after the clock itself was moved. */
 export function shift(r: Run, ms: number): Run {
   if (!ms || r.mode === 'idle') return { ...r, seenAt: r.seenAt + ms };
@@ -142,8 +139,8 @@ export function tick(r: Run, now: number, p: Prefs): Step {
   const away = now - r.seenAt, due = dueAt(r), over = now - due, seen = { ...r, seenAt: now };
   if (r.mode === 'break') {
     if (over < 0) return step(seen);
-    const s = stop(r, now); s.run.endedAt = due;
-    return over > STALE ? s : { run: s.run, happened: [...s.happened, { type: 'ring', what: 'break' }] };
+    const run = { ...stop(r, now).run, endedAt: due }, end: Happened = { type: 'break:end', out: true };
+    return over > STALE ? step(run, end) : step(run, end, { type: 'ring', what: 'break' });
   }
   if (r.pausedAt != null) return now - r.pausedAt > PAUSE_LIMIT ? close(r, r.pausedAt) : step(seen);
   if (r.length == null) return away > COUNT_AWAY ? close(r, r.seenAt) : step(seen);
@@ -193,17 +190,22 @@ export function revive(d: unknown): Run {
 }
 
 export interface Choices extends Prefs { focusMin: number; countUp: boolean; chime: number; recent: string[] }
-export const CHOICES: Choices = { focusMin: 25, breakMin: 5, longMin: 15, every: 4, countUp: false, autoBreak: true, chime: .6, recent: [] };
-/** Saved preferences, each checked on its own. */
+export const CHOICES: Choices = { focusMin: 25, breakMin: 5, longMin: 15, every: 4, countUp: false, autoBreak: false, chime: .6, recent: [] };
+/** Saved preferences, each checked on its own. The break that starts by itself used to be on without anybody having asked for it, so what older versions saved as `autoBreak` is not taken over: it counts once it is written as `rests`. */
 export function reviveChoices(d: unknown): Choices {
   const o = (d && typeof d === 'object' ? d : {}) as Record<string, unknown>;
   const n = (k: keyof Choices, lo: number, hi: number, whole = true) => { const v = o[k], or = CHOICES[k] as number; if (typeof v !== 'number' || !Number.isFinite(v)) return or; const c = Math.max(lo, Math.min(hi, v)); return whole ? Math.round(c) : c; };
-  return { focusMin: n('focusMin', LEAST, MOST), breakMin: n('breakMin', 1, 60), longMin: n('longMin', 5, 90), every: n('every', 0, 8), countUp: o.countUp === true, autoBreak: typeof o.autoBreak === 'boolean' ? o.autoBreak : CHOICES.autoBreak, chime: n('chime', 0, 1, false), recent: Array.isArray(o.recent) ? o.recent.filter((r): r is string => typeof r === 'string' && !!r.trim()).slice(0, 12) : [] };
+  return { focusMin: n('focusMin', LEAST, MOST), breakMin: n('breakMin', 1, 60), longMin: n('longMin', 5, 90), every: n('every', 0, 8), countUp: o.countUp === true, autoBreak: o.rests === true, chime: n('chime', 0, 1, false), recent: Array.isArray(o.recent) ? o.recent.filter((r): r is string => typeof r === 'string' && !!r.trim()).slice(0, 12) : [] };
 }
 
 /** What is said when the plan is fulfilled: what was done and for how long. A long note is cut, so that the time stays in sight. */
 export function doneWords(note: string, sec: number): string {
   const all = [...note.trim()], long = all.length > 16; return all.length ? `「${long ? `${all.slice(0, 15).join('')}…` : all.join('')}」做了 ${minutes(sec / 60)}` : `${minutes(sec / 60)}到了`;
+}
+
+/** The same on the slip, where it stands above what can be done next. */
+export function slipWords(note: string, sec: number): string {
+  const all = [...note.trim()], t = minutes(sec / 60); return !all.length ? `做了 ${t}` : `${all.length > 18 ? `${all.slice(0, 17).join('')}…` : all.join('')}，${t}`;
 }
 
 /** The most recent notes, newest first, narrowed by what has been typed so far. */

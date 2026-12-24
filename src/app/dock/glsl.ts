@@ -6,12 +6,12 @@ float lum(vec3 c){ return dot(c, vec3(.3, .59, .11)); }`;
 export const GLASS_VS = /* glsl */ `layout(location=0) in vec2 g; uniform vec2 uWin; uniform vec4 uReg; out vec2 pos; void main(){ pos = uReg.xy + g*uReg.zw; gl_Position = vec4(pos.x/uWin.x*2.-1., 1.-pos.y/uWin.y*2., 0., 1.); }`;
 
 export const GLASS_FS = /* glsl */ `in vec2 pos; out vec4 o; ${COMMON}
-uniform sampler2D tEnv; uniform vec4 uA, uB, uBead, uHov, uPress, uWave, uL0, uL1, uGlow, uLine, uStill, uQuiet[4], uLumps[5], uFrom[5], uGrains[14]; uniform vec3 uC0, uC1, uGlowC; uniform float uTime, uR, uK, uUp, uBev, uPush, uSoft, uTone, uBeat, uCap, uWet, uMist, uDeep, uRim, uRing, uLumpN; uniform vec2 uHand;
+uniform sampler2D tEnv; uniform vec4 uA, uBead, uHov, uPress, uWave, uL0, uL1, uGlow, uLine, uStill, uQuiet[4], uLumps[5], uFrom[5], uGrains[14]; uniform vec3 uC0, uC1, uGlowC; uniform float uTime, uR, uUp, uBev, uPush, uSoft, uTone, uBeat, uCap, uWet, uMist, uDeep, uRim, uRing, uLumpN; uniform vec2 uHand;
 float h1(float n){ return fract(sin(n*91.3458)*47453.5453); }
 float h2(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x*p.y); }
 float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h2(i), h2(i+vec2(1,0)), f.x), mix(h2(i+vec2(0,1)), h2(i+vec2(1,1)), f.x), f.y); }
 float rbox(vec2 p, vec2 c, vec2 h, float r){ r = min(r, min(h.x, h.y)); vec2 q = abs(p-c)-h+r, m = max(q, 0.); return pow(pow(m.x, 2.5)+pow(m.y, 2.5), .4) + min(max(q.x, q.y), 0.) - r; }
-float body(vec2 p){ float a = rbox(p, uA.xy, uA.zw, uR); if (uB.z <= 0.) return a; float b = rbox(p, uB.xy, uB.zw, uR); if (uK < .01) return min(a, b); float h = max(uK-abs(a-b), 0.)/uK; return min(a, b)-h*h*uK*.25; }
+float body(vec2 p){ return rbox(p, uA.xy, uA.zw, uR); }
 vec2 slope(vec2 p){ const vec2 e = vec2(.7, 0.); vec2 n = vec2(body(p+e.xy)-body(p-e.xy), body(p+e.yx)-body(p-e.yx)); return n/max(length(n), 1e-4); }
 float line(float x, float w){ x /= w; return exp(-x*x); }
 /** Where something is written the glass lies still. */
@@ -36,7 +36,7 @@ void main(){
   // under it: a soft shadow away from the lamp, and in it the light the glass has gathered
   vec2 away = normalize(p-uL0.xy+vec2(0., .01)); float far = uL0.z/(uL0.z+uL1.z+.001); vec2 so = vec2(away.x*5.*far, 6.);
   float sd = body(p-so), sh = .46*smoothstep(26., -8., sd)*smoothstep(26., -8., sd) + .22*smoothstep(5., -2., body(p-vec2(0., 1.5))); vec3 under = raw*(1.-sh*uUp*uDeep);
-  float back = pow(max(dot(n, away), 0.), 1.6); if (uB.z > 0.) back *= mix(1., smoothstep(0., 13., abs(rbox(p, uA.xy, uA.zw, uR)-rbox(p, uB.xy, uB.zw, uR))), smoothstep(-24., 0., uB.x-uB.z-uA.x-uA.z)); /* between two pieces it belongs to neither */ under += (raw*.9+.10)*uC0*uL0.z*uUp*(.20*line(d-5.5, 3.2)+.16*line(d-9., 7.))*back;
+  float back = pow(max(dot(n, away), 0.), 1.6); under += (raw*.9+.10)*uC0*uL0.z*uUp*(.20*line(d-5.5, 3.2)+.16*line(d-9., 7.))*back;
   vec3 c = under;
   if (d < 1.){
     // the body; where a word stands near the edge, it is calm from closer to the edge on
@@ -75,7 +75,7 @@ void main(){
     c = mix(under, c, clamp(.5-d*uDpr, 0., 1.));
   }
   // snow along the upper edge
-  if (uCap > .01 && uLumpN < .5 && n.y < -.2 && uB.z <= 0.){ float hgt = lies(p.x-uBead.x)*smoothstep(.42, .86, -n.y), in_ = clamp((hgt-d)*uDpr*.8, 0., 1.)*clamp((d+1.6+1.8*vn(vec2(p.x*.12, 9.)))*uDpr*.8, 0., 1.)*step(.6, hgt); c = mix(c, snow(p, clamp(d/max(hgt, 1.), 0., 1.)), in_*uUp); }
+  if (uCap > .01 && uLumpN < .5 && n.y < -.2){ float hgt = lies(p.x-uBead.x)*smoothstep(.42, .86, -n.y), in_ = clamp((hgt-d)*uDpr*.8, 0., 1.)*clamp((d+1.6+1.8*vn(vec2(p.x*.12, 9.)))*uDpr*.8, 0., 1.)*step(.6, hgt); c = mix(c, snow(p, clamp(d/max(hgt, 1.), 0., 1.)), in_*uUp); }
   // and on its way down, in a few large pieces, always beside the glass and never over it
   if (uLumpN > .5 && d > -2.){ float gone = clamp((d+1.6)*uDpr, 0., 1.)*uUp;
     for (int i = 0; i < 5; i++){ vec4 l = uLumps[i]; if (float(i) >= uLumpN) break; vec2 v = p-l.xy; if (abs(v.x) > l.z+26. || abs(v.y) > l.z+26.) continue; float cs = cos(l.w), sn = sin(l.w); vec2 w = v; v = mat2(cs, -sn, sn, cs)*v; float x = abs(v.x)/l.z, k = uFrom[i].y, lump = smoothstep(1., 2.2, k), dome = pow(max(0., 1.-x*x), .42), side = l.z-abs(v.x)-vn(vec2(v.y*.22, float(i)*5.+sign(v.x)))*2.2*(1.-lump), hgt = lies(uFrom[i].x+v.x*mix(1., k*.5, lump))*k*mix(.30+.70*sqrt(clamp(side/8., 0., 1.)), dome, lump), foot = (2.4+1.6*vn(vec2(v.x*.16, float(i))))*mix(1., dome, lump)+lump*3.4*dome;

@@ -459,5 +459,11 @@
   0,
   400,
   560
+ ],
+ "green": [
+  "room-day.webp",
+  "room-dusk.webp",
+  "room-night.webp",
+  "room-dim.webp"
  ]
 }

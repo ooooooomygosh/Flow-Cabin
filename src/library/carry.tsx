@@ -30,7 +30,7 @@ export function pickUp(e: ReactPointerEvent, tracks: () => Track[]): void {
 export function Carry({ except }: { except?: string }) {
   const tracks = carry.use((s) => s.tracks), lists = library.use((s) => s.playlists), ghost = useRef<HTMLDivElement>(null);
   useEffect(() => { if (!tracks) return; paint = () => { if (ghost.current) ghost.current.style.transform = `translate(${at.x + 14}px, ${at.y + 10}px)`; }; paint(); return () => { paint = null; }; }, [tracks]);
-  if (!tracks) return null; const fixed: [string, string, IconName][] = [['next', '接着放', 'next'], ['new', '新歌单', 'plus'], ...(except === HEARTS ? [] : [[HEARTS, '喜欢的歌', 'heart'] as [string, string, IconName]])];
+  if (!tracks) return null; const fixed: [string, string, IconName][] = [['next', '下一首放', 'next'], ['new', '新建歌单', 'plus'], ...(except === HEARTS ? [] : [[HEARTS, '喜欢的歌', 'heart'] as [string, string, IconName]])];
   return createPortal(<>
     <aside className="lib-tray scroll">{fixed.map(([id, label, icon]) => <div key={id} data-drop={id} className="slot"><span className="ic"><Icon name={icon} size={18} /></span><b className="clip">{label}</b></div>)}{lists.filter((p) => p.id !== except).map((p) => <div key={p.id} data-drop={p.id} className="slot"><Mosaic covers={mosaic(p.tracks)} title={p.title} px={96} /><b className="clip">{p.title}</b><span className="num">{p.tracks.length}</span></div>)}</aside>
     <div ref={ghost} className="lib-ghost"><Art {...sleeveOf(tracks[0])} /><b className="clip">{tracks.length > 1 ? `${tracks.length} 首歌` : tracks[0].title}</b></div>

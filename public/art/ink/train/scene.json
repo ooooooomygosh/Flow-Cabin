@@ -385,5 +385,19 @@
     "tile": 1751.2
    }
   ]
- }
+ },
+ "green": [
+  "room-day.webp",
+  "room-dusk.webp",
+  "room-night.webp",
+  "view.far-day.webp",
+  "view.far-dusk.webp",
+  "view.far-night.webp",
+  "view.mid-day.webp",
+  "view.mid-dusk.webp",
+  "view.mid-night.webp",
+  "view.near-day.webp",
+  "view.near-dusk.webp",
+  "view.near-night.webp"
+ ]
 }

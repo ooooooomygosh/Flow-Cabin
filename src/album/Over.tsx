@@ -16,19 +16,19 @@ const typing = (t: EventTarget | null): t is HTMLElement => t instanceof HTMLEle
 /** The layers that are open, the topmost last: only that one hears the keys. */
 const open: symbol[] = [];
 
-/** `dim` takes the light off the room behind. A click beside what lies here puts it away, and so does Escape; the arrows call `onStep`. */
+/** `dim` takes the light off the room behind. A click beside what lies here puts it away, and so does Escape; the arrows call `onStep`. The settings need its room and its keys: while they are open it is not there. */
 export function Over({ label, dim, onClose, onStep, children }: { label: string; dim?: boolean; onClose: () => void; onStep?: (d: 1 | -1) => void; children: ReactNode }) {
-  const box = useRef<HTMLDivElement>(null), does = useRef({ onClose, onStep }), beside = useRef(false), host = document.querySelector('.stage'); does.current = { onClose, onStep };
+  const box = useRef<HTMLDivElement>(null), does = useRef({ onClose, onStep }), beside = useRef(false), host = document.querySelector('.stage'), away = nav.use((s) => s.view === 'settings'); does.current = { onClose, onStep };
   useEffect(() => {
-    const me = Symbol(), back = document.activeElement as HTMLElement | null; open.push(me); box.current?.focus({ preventScroll: true });
+    if (away) return; const me = Symbol(), back = document.activeElement as HTMLElement | null; open.push(me); box.current?.focus({ preventScroll: true });
     const key = (e: KeyboardEvent) => {
       if (open.at(-1) !== me || e.isComposing || document.querySelector('.menu,.dialog')) return; const at = e.target, d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
       if (e.key === 'Escape') { if (typing(at)) at.blur(); else does.current.onClose(); } else if (d && does.current.onStep && !typing(at) && !e.metaKey && !e.ctrlKey && !e.altKey) does.current.onStep(d); else return;
       e.preventDefault(); e.stopPropagation();
     };
     addEventListener('keydown', key, true); return () => { removeEventListener('keydown', key, true); open.splice(open.indexOf(me), 1); if (back?.isConnected) back.focus({ preventScroll: true }); };
-  }, []);
-  return host && createPortal(<div ref={box} className={cx('pin al-over', dim && 'dim')} role="dialog" aria-label={label} tabIndex={-1} onPointerDown={(e) => { beside.current = e.target === e.currentTarget; }} onClick={(e) => { if (beside.current && e.target === e.currentTarget) onClose(); }}>{children}</div>, host);
+  }, [away]);
+  return host && !away && createPortal(<div ref={box} className={cx('pin al-over', dim && 'dim')} role="dialog" aria-label={label} tabIndex={-1} onPointerDown={(e) => { beside.current = e.target === e.currentTarget; }} onClick={(e) => { if (beside.current && e.target === e.currentTarget) onClose(); }}>{children}</div>, host);
 }
 
 /** Something small grows into something large: the move from the place it was picked up. */

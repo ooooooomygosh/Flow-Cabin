@@ -47,9 +47,6 @@ export function named(count: number, gap: number, now: number, width: (i: number
   for (const i of [now, count - 1, 0, ...Array.from({ length: count }, (_, k) => k)]) if (i >= 0 && i < count && !show[i] && fits(i)) show[i] = true; return show;
 }
 
-/** What a passenger loses or keeps by getting off now: the last station reached and the whole minutes travelled. null before the first one. */
-export const keepsFor = (w: Where, sec: number): { to: string; min: number } | null => (w.n ? { to: w.from.name, min: Math.max(1, Math.round(sec / 60)) } : null);
-
 /** How much of the picture is cut away above when `cut` rows have to go: the foot gives first, as far as the cat's paws allow, then the head. Picture pixels. */
 export const PAWS = 27;
 export const cutAbove = (cut: number): number => Math.max(0, cut - PAWS);

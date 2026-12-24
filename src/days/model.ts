@@ -1,4 +1,5 @@
 // What a day is and how it is kept. No page, no canvas, no clock of its own: tested in node.
+import { recordId } from '../shared/loose.ts';
 import type { Track } from '../shared/types.ts';
 
 export interface Play { at: number; sec: number; track: Track; tint: string }
@@ -96,7 +97,7 @@ export interface Heard { key: string; id?: string; title: string; artists: strin
 export function byAlbum(plays: Play[]): Heard[] {
   const m = new Map<string, Heard>();
   for (const p of plays) {
-    const t = p.track, key = t.albumId ?? (t.album ? `${t.album}\n${t.artists[0] ?? ''}` : t.id); let h = m.get(key);
+    const t = p.track, key = recordId(t) ?? (t.album ? `${t.album}\n${t.artists[0] ?? ''}` : t.id); let h = m.get(key);
     if (!h) m.set(key, (h = { key, id: t.albumId, title: t.album ?? t.title, artists: t.artists, cover: t.cover, tint: p.tint, sec: 0, plays: [] }));
     h.sec += p.sec; h.plays.push(p); h.cover ??= t.cover;
   }
@@ -107,7 +108,7 @@ const total = (a: { sec: number }[]) => a.reduce((s, x) => s + x.sec, 0);
 export const sums = (d: Day) => ({ heard: total(d.plays), focus: total(d.focus) });
 export const isBlank = (d: Day) => !d.plays.length && !d.focus.length;
 
-/** How many rows of sleeves lie above the focus list: all of them if both fit into `room`, otherwise two, or one in a low window. `row` is the height of a row. */
+/** How many rows of sleeves lie with the list of what was done: all of them if both fit into `room`, otherwise two, or one in a low window. `row` is the height of a row. */
 export function sleeveRows(sleeves: number, cols: number, row: number, sessions: number, room: number): number {
   const all = Math.ceil(sleeves / cols), rest = 106 + sessions * 40; // two headings and a line for every session
   if (!sessions || rest + all * row <= room) return all;

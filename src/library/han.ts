@@ -26,13 +26,18 @@ export function soundsOf(c: string): readonly string[] {
 export type Sounds = readonly (readonly string[])[];
 export const sounds = (text: string): Sounds => { const out: (readonly string[])[] = []; for (const c of text) { const s = soundsOf(c); if (s.length) out.push(s); } return out; };
 /**
- * Whether the letters name a stretch of the text: whole syllables first, initials after them, the last one perhaps half typed.
- * wanfeng, wf, wanf and wanfe find 晚风. Whole syllables after initials do not count: "the" is not 天和.
+ * The stretch of the text that the letters name, as [first, after the last] syllable, or null: whole syllables first, initials after them, the last one
+ * perhaps half typed. wanfeng, wf, wanf and wanfe find 晚风. Whole syllables after initials do not count: "the" is not 天和.
  */
-export function spells(text: Sounds, q: string): boolean {
-  const go = (i: number, at: number, short: boolean): boolean => at === q.length || (i < text.length && text[i].some((s) => {
-    if (s[0] !== q[at]) return false; if (s.length > 1 && go(i + 1, at + 1, true)) return true; if (short && s.length > 1) return false;
-    if (s.length >= q.length - at) return s.startsWith(q.slice(at)); return q.startsWith(s, at) && go(i + 1, at + s.length, short);
-  }));
-  for (let i = 0; i < text.length; i++) if (go(i, 0, false)) return true; return false;
+export function spelt(text: Sounds, q: string): [number, number] | null {
+  const go = (i: number, at: number, short: boolean): number => {
+    if (at === q.length) return i; if (i >= text.length) return -1;
+    for (const s of text[i]) {
+      if (s[0] !== q[at]) continue; if (s.length > 1) { const n = go(i + 1, at + 1, true); if (n >= 0) return n; if (short) continue; }
+      if (s.length >= q.length - at) { if (s.startsWith(q.slice(at))) return i + 1; } else if (q.startsWith(s, at)) { const n = go(i + 1, at + s.length, short); if (n >= 0) return n; }
+    }
+    return -1;
+  };
+  for (let i = 0; i < text.length; i++) { const n = go(i, 0, false); if (n >= 0) return [i, n]; } return null;
 }
+export const spells = (text: Sounds, q: string): boolean => spelt(text, q) !== null;

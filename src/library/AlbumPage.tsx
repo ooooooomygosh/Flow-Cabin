@@ -1,15 +1,16 @@
 // One record: the sleeve with the disc half out, and its songs. The whole window takes the colour of the cover.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Button, Icon, IconButton, cx, openMenu } from '../ui/index.tsx';
-import { back, go } from '../app/nav.ts';
+import { Button, Icon, IconButton, cx, menuUnder, openMenu } from '../ui/index.tsx';
+import { back } from '../app/nav.ts';
 import { bridge } from '../bridge/index.ts';
 import { player, toggle } from '../player/index.ts';
 import { mmss } from '../lib/format.ts';
 import { useTint } from '../lib/tint.ts';
+import { isLoose } from '../shared/loose.ts';
 import type { Album, Track } from '../shared/types.ts';
 import { Art, Level, Lines, Page, People, reveal, Scroll, useBox, useCursor, useSight, useTakeFocus } from './kit.tsx';
 import { sameArtist, spell, total } from './model.ts';
-import { SOURCE, albumMenu, explain, isOnline, playRecord, putOn, trackMenu, whyNot } from './actions.ts';
+import { SOURCE, againSays, albumMenu, explain, failed, isOnline, playRecord, trackMenu, whyNot } from './actions.ts';
 import { Sleeves, useOnDeck } from './ShelfTab.tsx';
 import { moreBy } from './remote.ts';
 import { codeOf, library, loadAlbum, owned, peekAlbum, toggleHeart, toggleShelf, useHearted, useKept } from './store.ts';
@@ -19,7 +20,7 @@ export function AlbumPage({ id }: { id: string }) {
   useEffect(() => { let live = true; setErr(null); loadAlbum(id).then((x) => { if (live) setA(x); }, (e: unknown) => { if (!live) return; const mine = id.startsWith('local:'); setLost(mine && codeOf(e) === 'gone'); setErr(explain(e, mine ? 'local' : peekAlbum(id)?.source)); }); return () => { live = false; }; }, [id, again]);
   // The strip above is part of the same sheet of paper.
   useLayoutEffect(() => { const app = root.current?.closest<HTMLElement>('.app'); app?.style.setProperty('--ink', tint.ground); return () => { app?.style.removeProperty('--ink'); }; }, [tint.ground]);
-  const tracks = a?.tracks?.length ? a.tracks : undefined, deck = useOnDeck() === id, kept = useKept(id), playing = player.use((s) => s.playing) && deck;
+  const tracks = a?.tracks?.length ? a.tracks : undefined, deck = useOnDeck() === id, kept = useKept(id), playing = player.use((s) => s.playing) && deck, goes = player.use(againSays);
   const units = [...(a?.title ?? '')].reduce((n, c) => n + (/[\u0000-\u024f]/.test(c) ? .56 : 1), 0), size = units > 34 ? 24 : units > 22 ? 30 : units > 13 ? 36 : 44;
   const facts = a && [a.year ? `${a.year}` : null, a.label, tracks || a.trackCount ? `${tracks?.length ?? a.trackCount} 首` : null, tracks && total(tracks) > 0 ? spell(total(tracks)) : null].filter(Boolean) as string[];
   return (
@@ -33,13 +34,13 @@ export function AlbumPage({ id }: { id: string }) {
           </div>
           <div className="right">
             {a ? <h1 style={{ fontSize: size }}>{a.title}</h1> : !err && <Lines n={1} className="h" />}
-            {a && <p className="by"><People names={a.artists} /></p>}
+            {a && !(isLoose(a.id) && !a.artists.length) && <p className="by"><People names={a.artists} /></p>}
             {a && <p className="facts">{facts!.join(' · ')}</p>}
             {a && <div className="lib-acts">
-              <Button kind="main" icon="disc" disabled={!tracks} onClick={() => (deck ? go('listen') : void putOn(a))}>{deck ? '去唱机' : '放上唱机'}</Button>
-              <IconButton icon={kept ? 'heartFull' : 'heart'} on={kept} label={kept ? '取消收藏' : '收藏'} onClick={() => toggleShelf(a)} /><IconButton icon="more" label="更多" onClick={(e) => albumMenu(e, a)} />
+              <Button kind="main" icon={playing ? 'pause' : 'play'} disabled={!tracks} onClick={() => (deck ? toggle() : void playRecord(a))}>{playing ? '暂停' : deck ? goes : '放这张'}</Button>
+              <IconButton icon={kept ? 'heartFull' : 'heart'} on={kept} label={kept ? '取消喜欢' : '喜欢'} onClick={() => toggleShelf(a)} /><IconButton icon="more" label="更多" onClick={(e) => menuUnder(e, (at) => albumMenu(at, a))} />
             </div>}
-            {err ? <div className="fail"><p>{lost ? `这张${err}` : a ? `《${a.title}》${err}` : err}</p>{lost && a && kept ? <Button onClick={() => { toggleShelf(a); back(); }}>从唱片架上拿下来</Button> : <Button icon="refresh" onClick={() => setAgain((n) => n + 1)}>再试一次</Button>}{!a && <Button kind="quiet" onClick={back}>回去</Button>}</div>
+            {err ? <div className="fail"><p>{a && !lost ? failed(`《${a.title}》没能打开`, err) : err}</p>{lost && a && kept ? <Button onClick={() => { toggleShelf(a); back(); }}>从唱片架上拿下来</Button> : <Button icon="refresh" onClick={() => setAgain((n) => n + 1)}>再试一次</Button>}{!a && <Button kind="quiet" onClick={back}>回去</Button>}</div>
               : tracks ? <Songs a={a!} tracks={tracks} /> : a?.tracks ? <p className="lib-hint">这张唱片里没有找到歌。</p> : <Lines n={Math.min(14, a?.trackCount ?? 10)} />}
           </div>
         </div>

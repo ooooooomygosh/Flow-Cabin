@@ -41,6 +41,11 @@ async function keepCover(blob: Blob): Promise<string | undefined> {
 }
 const dirOf = (p: string) => p.split('/').slice(0, -1).join('/');
 const stem = (p: string) => p.replace(/\.[^./]+$/, '');
+const fileOf = async (id: string) => session.get(id) ?? (await idb.get<File>('files', id).catch(() => undefined));
+/** A page learns no more of a file's place than was dropped: the same one comes once with its folder and once by itself. */
+async function known({ file, path }: Item): Promise<Song | undefined> {
+  for (const s of songs.values()) if ((s.path === path || s.path.endsWith(`/${path}`) || path.endsWith(`/${s.path}`)) && (await fileOf(s.id))?.size === file.size) return s;
+}
 
 function songOf(id: string, path: string, at: number, t: Tags): Song {
   const name = fromName(path);
@@ -55,17 +60,17 @@ function measure(f: Blob): Promise<number | undefined> {
 async function add(items: Item[]): Promise<LibrarySnapshot | null> {
   await load();
   const audio = items.filter((i) => AUDIO.test(i.path) && i.file.size > 0), lrc = items.filter((i) => /\.lrc$/i.test(i.path)), art = new Map(items.filter((i) => IMAGE.test(i.file.name)).map((i) => [dirOf(i.path), i.file]));
-  if (!audio.length && !lrc.length) { toast(items.length ? '这里面没有能放的音乐文件' : '没有读到文件'); return null; }
+  if (!audio.length && !lrc.length) { toast(items.length ? '这里面没有能放的音乐文件' : '没有读到文件，再试一次'); return null; }
   void navigator.storage?.persist?.().catch(() => {});
   let done = 0, last = 0, full = false, fresh = 0; const at = Date.now(), total = audio.length;
   const step = (force = false) => { const now = performance.now(); if (!force && now - last < 220) return; last = now; rebuild({ scanning: true, progress: { done, total } }); tell(); };
   if (total) step(true);
   const next = async () => {
     for (let i = audio.shift(); i; i = audio.shift()) {
-      const { file, path } = i, id = `local:${hash(`${path}|${file.size}`)}`, t = await readTags(file), s = songOf(id, path, songs.get(id)?.at ?? at, t);
+      const { file } = i, had = await known(i), path = had && had.path.length > i.path.length ? had.path : i.path, id = had?.id ?? `local:${hash(`${path}|${file.size}`)}`, t = await readTags(file), s = songOf(id, path, had?.at ?? at, t);
       s.track.duration ??= await measure(file);
-      const pic = t.cover ? new Blob([t.cover.data as BlobPart], { type: t.cover.type }) : art.get(s.dir) ?? art.get(dirOf(s.dir)); if (pic) s.coverId = await keepCover(pic);
-      s.lrc = songs.get(id)?.lrc; if (!songs.has(id)) fresh++;
+      const pic = t.cover ? new Blob([t.cover.data as BlobPart], { type: t.cover.type }) : art.get(s.dir) ?? art.get(dirOf(s.dir)); s.coverId = pic ? await keepCover(pic) : had?.coverId;
+      s.lrc = had?.lrc; if (!had) fresh++;
       session.set(id, file); songs.set(id, s);
       // The file goes in first: a saved title without its sound would be a lie after a reload.
       if (!full) try { await idb.put('files', id, file); await idb.put('songs', id, s); session.delete(id); } catch { full = true; }
@@ -80,9 +85,9 @@ async function add(items: Item[]): Promise<LibrarySnapshot | null> {
     for (const s of any) { s.lrc = text; words++; if (!session.has(s.id)) await idb.put('songs', s.id, s).catch(() => {}); }
   }
   rebuild(); tell();
-  if (full) toast('浏览器放不下了，这些歌只在这次打开时能听');
-  else if (total) toast(fresh ? `放好了 ${fresh} 首` : '这些歌已经在架上了');
-  else toast(words ? `配上了 ${words} 首的歌词` : '没有找到和歌词同名的歌');
+  if (full) setTimeout(() => toast('浏览器放不下了，这些歌只在这次打开时能听'), fresh ? 6500 : 0); // first what has come, then what will not stay
+  else if (total) { if (!fresh) toast('这些歌已经在架上了'); } // what has come is said by the shelf, which can play it
+  else toast(words ? `配上了 ${words} 首的歌词` : '没有找到和歌词同名的歌，先把歌放上来');
   return total || words ? snap : null;
 }
 /** One job at a time: two quick drops must not race. */
@@ -122,7 +127,7 @@ export const webLibrary = {
     return inLine(async () => {
       await load(); const all = [...songs.values()]; let done = 0, last = 0;
       for (const s of all) {
-        const f = session.get(s.id) ?? (await idb.get<File>('files', s.id).catch(() => undefined));
+        const f = await fileOf(s.id);
         if (f) { const t = await readTags(f), n = songOf(s.id, s.path, s.at, t); n.lrc = s.lrc; n.track.duration ??= s.track.duration; n.coverId = t.cover ? await keepCover(new Blob([t.cover.data as BlobPart], { type: t.cover.type })) : s.coverId; songs.set(s.id, n); if (!session.has(s.id)) await idb.put('songs', s.id, n).catch(() => {}); }
         else { songs.delete(s.id); await idb.del('songs', s.id).catch(() => {}); }
         done++; if (performance.now() - last > 220) { last = performance.now(); rebuild({ scanning: true, progress: { done, total: all.length } }); tell(); }
@@ -133,7 +138,7 @@ export const webLibrary = {
   onChange(cb: (s: LibrarySnapshot) => void) { subs.add(cb); return () => { subs.delete(cb); }; },
   async url(t: Track): Promise<string> {
     await load(); const have = urls.get(t.id); if (have) return have;
-    const f = session.get(t.id) ?? (await idb.get<File>('files', t.id).catch(() => undefined)); if (!f) throw problem('gone', '这个文件已经不在了');
+    const f = await fileOf(t.id); if (!f) throw problem('gone', '这个文件已经不在了');
     const u = URL.createObjectURL(f); urls.set(t.id, u); return u;
   },
   async lyrics(t: Track): Promise<RawLyrics | null> {
@@ -141,7 +146,6 @@ export const webLibrary = {
     if (s?.lrc?.trim()) return { format: timed(s.lrc) ? 'lrc' : 'plain', text: s.lrc, from: '同名文件' };
     if (s?.lyrics && timed(s.lyrics)) return { format: 'lrc', text: s.lyrics, from: '内嵌' };
     const inside: RawLyrics | null = s?.lyrics ? { format: 'plain', text: s.lyrics, from: '内嵌' } : null;
-    if (t.source === 'cabin') return null; // our own music is instrumental
     const kept = await idb.get<{ at: number; raw: RawLyrics | null }>('lyrics', t.id).catch(() => undefined);
     let found = kept?.raw ?? null;
     if (!kept || (!kept.raw && Date.now() - kept.at > 3 * 864e5)) { found = navigator.onLine === false ? null : await findLyrics(t).then((raw) => { void idb.put('lyrics', t.id, { at: Date.now(), raw }).catch(() => {}); return raw; }, () => null); }

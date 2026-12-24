@@ -1,5 +1,6 @@
 // The arithmetic of the shelf: what is on it, in which order, and what a search leaves. No React, no bridge.
 import type { Album, LibrarySnapshot, Playlist, Track } from '../shared/types.ts';
+import { isLoose } from '../shared/loose.ts';
 import { simplified, sounds, soundsOf, spells, type Sounds } from './han.ts';
 
 export type ShelfSort = 'recent' | 'artist' | 'year' | 'colour';
@@ -91,6 +92,10 @@ export function mosaic(tracks: Track[]): string[] { const out: string[] = []; fo
 
 // ---- lists the person owns -----------------------------------------------------------------------------------------
 export function move<T>(list: T[], from: number, to: number): T[] { if (from === to || !(from in list)) return list; const out = [...list], [x] = out.splice(from, 1); out.splice(Math.max(0, Math.min(out.length, to)), 0, x); return out; }
+/** What was taken out stands behind the one it stood behind again, and whatever has been done since stays. */
+export function putBack<T extends { id: string }>(now: T[], before: T[], out: ReadonlySet<string>): T[] {
+  const list = [...now], at = (id: string) => list.findIndex((x) => x.id === id); before.forEach((x, i) => { if (!out.has(x.id) || at(x.id) >= 0) return; let k = i; while (--k >= 0 && at(before[k].id) < 0); list.splice(k < 0 ? 0 : at(before[k].id) + 1, 0, x); }); return list;
+}
 /** Adds the songs that are not there yet. */
 export function append(list: Track[], add: Track[]): { tracks: Track[]; added: number } { const have = new Set(list.map((t) => t.id)), fresh: Track[] = []; for (const t of add) if (!have.has(t.id)) { have.add(t.id); fresh.push(slimTrack(t)); } return { tracks: [...list, ...fresh], added: fresh.length }; }
 /** A name for a playlist made from a handful of songs. */
@@ -148,6 +153,15 @@ export function resolveCabin(doc: unknown, page: string): Album[] {
 export const asPlaylist = (p: OwnPlaylist): Playlist => ({ id: p.id, source: 'local', title: p.title, trackCount: p.tracks.length, tracks: p.tracks });
 /** A snapshot album with its songs, whether or not the scan put them inside. */
 export function withTracks(a: Album, local: LibrarySnapshot): Album { const tracks = a.tracks?.length ? a.tracks : local.tracks.filter((t) => t.albumId === a.id); return { ...a, tracks: [...tracks].sort(byPlace) }; }
+/** What has just come to the shelf: how to say it, the songs in the order of the shelf, and the record if it was one. null when nothing is new. */
+export function whatCame(had: ReadonlySet<string>, local: Pick<LibrarySnapshot, 'albums' | 'tracks'>): { text: string; songs: Track[]; record?: Album } | null {
+  const songs = local.tracks.filter((t) => !had.has(t.id)), of = new Map<string, number>(); if (!songs.length) return null; for (const t of songs) if (t.albumId) of.set(t.albumId, (of.get(t.albumId) ?? 0) + 1);
+  if (songs.length === 1) return { text: `《${songs[0].title}》放上唱片架了`, songs };
+  // A record counts as one when all of it came now. The rest are songs: those without a record, and those that joined one.
+  const records = local.albums.filter((a) => !isLoose(a.id) && of.has(a.id) && of.get(a.id)! >= (a.trackCount ?? a.tracks?.length ?? 0)), rest = songs.length - records.reduce((n, a) => n + of.get(a.id)!, 0);
+  if (records.length === 1 && !rest) return { text: `《${records[0].title}》放上唱片架了`, songs, record: records[0] };
+  return { text: `${[records.length && `${records.length} 张唱片`, rest && `${rest} 首歌`].filter(Boolean).join('和 ')}放上唱片架了`, songs };
+}
 /** 「1:02:45」 is for songs; an album is 「47 分钟」. */
 export function spell(sec: number): string { const m = Math.max(1, Math.round(sec / 60)); if (m < 60) return `${m} 分钟`; const h = Math.floor(m / 60), r = m % 60; return r ? `${h} 小时 ${r} 分` : `${h} 小时`; }
 

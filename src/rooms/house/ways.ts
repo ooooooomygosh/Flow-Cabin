@@ -7,8 +7,8 @@ export const WAYS: Record<string, Way> = { ArrowLeft: 'left', ArrowRight: 'right
 
 const span = (q: Quad, i: 0 | 1): [number, number] => { const v = q.map((p) => p[i]); return [Math.min(...v), Math.max(...v)]; };
 export const middle = (q: Quad): [number, number] => { const [a, b] = span(q, 0), [c, d] = span(q, 1); return [(a + b) / 2, (c + d) / 2]; };
-/** The middle of a room's floor: its name stands there. */
-export const floor = (q: Quad): [number, number] => [middle(q)[0], span(q, 1)[1]];
+/** Where the name of a room hangs: on the beam below it, and for the ground floor on the one above, because the slip and the player lie at its feet. */
+export const plate = (q: Quad): [number, number] => { const [a, b] = span(q, 1); return [middle(q)[0], a > 600 ? a - 10 : b + 9]; };
 
 /** The room one comes to from here in that direction. What lies straight ahead wins over what is only near. The outermost room stays. */
 export function neighbour(rooms: readonly SceneId[], outlines: Outlines, from: SceneId, way: Way): SceneId {

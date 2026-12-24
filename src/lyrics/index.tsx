@@ -2,7 +2,7 @@
 export type { LyricLine, LyricWord, Lyrics } from './types.ts';
 export { chooseLyrics, findLyrics, initLyrics, lyrics, nudgeLyrics, picking, reloadLyrics, resetLyrics, type LyricsState } from './state.ts';
 /** The line being sung right now, null in a gap or before the first line. The hook re-renders only when the line changes. */
-export { activeLine, useActive as useActiveLine, watchLine } from './clock.ts';
+export { useActive as useActiveLine, watchLine } from './clock.ts';
 /** While the record is turned by hand the words show the place it stands at. null lets go. */
 export { holdLyrics } from './clock.ts';
 /** The large scrolling view. Fills its parent, which gives it size, margins and colours (lyrics.css). */

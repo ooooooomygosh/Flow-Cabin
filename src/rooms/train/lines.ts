@@ -3,7 +3,7 @@
 import { dayOf } from '../../days/model.ts';
 
 export const HOME = '小屋';
-/** The journeys on offer: minutes, and which station lies there on every line. */
+/** On every line these stations lie at the same minutes, so that a usual stretch ends at one. */
 export const TRIPS: readonly [minutes: number, station: number][] = [[25, 3], [50, 6], [90, 11]];
 
 export interface Line { id: string; name: string; /** stops[0] is the cabin. */ stops: readonly string[]; /** Minutes from the cabin, whole ones. */ at: readonly number[] }
@@ -31,6 +31,5 @@ export const LINES: readonly Line[] = TABLE.map(([id, name, stops], i) => {
   const r = dice(i * 101 + 7), at = [0]; let from = 0, station = 0; for (const [to, last] of TRIPS) { for (const g of split(to - from, last - station, r)) at.push(at.at(-1)! + g); from = to; station = last; }
   return { id, name, stops: [HOME, ...stops.split(' ')], at };
 });
-export const lineOf = (id: unknown): Line => LINES.find((l) => l.id === id) ?? LINES[0];
 /** The line that runs on this day, which begins at four in the morning as everywhere in the cabin. Two days in a row are never the same. */
 export function lineOn(t: number | Date = Date.now()): Line { const n = Math.round(Date.parse(dayOf(Number(t))) / 864e5); return LINES[((n % LINES.length) + LINES.length) % LINES.length] ?? LINES[0]; }

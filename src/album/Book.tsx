@@ -57,7 +57,7 @@ function First({ size, year, others }: { size: number; year: number; others: num
   const ref = useRef<HTMLCanvasElement>(null), today = dayOf(Date.now()), old = year !== Number(today.slice(0, 4)), at = useMemo(() => { if (!old) return today; for (let m = 12; m > 0; m--) { const d = daysIn(`${year}-${String(m).padStart(2, '0')}`).filter((k) => !isBlank(dayAt(k))).at(-1); if (d) return d; } return `${year}-12-31`; }, [year, today]), month = monthOf(at), n = daysIn(month).filter((k) => (k === today ? !isBlank(dayNow()) : k < today && !isBlank(dayAt(k)))).length;
   useLayoutEffect(() => { if (ref.current) paintDay(ref.current, at === today ? dayNow() : dayAt(at), { size }); }, [size, at]);
   return (
-    <div className="al-first"><button type="button" onClick={() => go('journal', { id: month })}><canvas ref={ref} style={{ width: size, height: size }} aria-hidden="true" /><span>看这个月</span></button><p>{MONTHS[Number(month.slice(5)) - 1]}{n > 0 && `，来过 ${n} 天`}</p>
+    <div className="al-first"><button type="button" onClick={() => go('journal', { tab: month })}><canvas ref={ref} style={{ width: size, height: size }} aria-hidden="true" /><span>看这个月</span></button><p>{MONTHS[Number(month.slice(5)) - 1]}{n > 0 && `，来过 ${n} 天`}</p>
       {others.length > 0 && <nav aria-label="别的年份">{others.map((y) => <button key={y} type="button" className="num" aria-label={`${y} 年的相册`} onClick={() => { effect('page', .8); book.set({ year: y === Number(today.slice(0, 4)) ? null : y, spread: 0, held: null }); }}>{y}</button>)}</nav>}</div>
   );
 }

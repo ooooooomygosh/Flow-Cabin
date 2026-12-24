@@ -66,6 +66,8 @@ export interface MenuItem { label: string; icon?: IconName; run?: () => void; wa
 /** Context or drop-down menu opened with `openMenu(event, items)`. */
 let showMenu: ((m: { x: number; y: number; items: MenuItem[] } | null) => void) | null = null;
 export function openMenu(e: { clientX: number; clientY: number; preventDefault(): void; stopPropagation(): void; currentTarget?: unknown }, items: MenuItem[]): void { e.preventDefault(); e.stopPropagation(); let x = e.clientX, y = e.clientY; if (!x && !y && e.currentTarget instanceof Element) { const r = e.currentTarget.getBoundingClientRect(); x = r.left; y = r.bottom; } showMenu?.({ x, y, items }); }
+/** The menu of a button hangs under it, wherever on the button the hand was. */
+export function menuUnder(e: MouseEvent<HTMLElement>, menu: MenuItem[] | ((at: Parameters<typeof openMenu>[0]) => void)): void { const el = e.currentTarget, r = el.getBoundingClientRect(), at = { clientX: r.left, clientY: r.bottom + 6, currentTarget: el, preventDefault: () => e.preventDefault(), stopPropagation: () => e.stopPropagation() }; if (typeof menu === 'function') menu(at); else openMenu(at, menu); }
 /** The press that only puts the menu away does nothing else: whatever lies there was not meant. */
 function swallow(e: Event): void {
   e.stopPropagation(); const eat = (c: Event) => { c.preventDefault(); c.stopPropagation(); done(); }, late = () => setTimeout(done), done = () => { removeEventListener('click', eat, true); removeEventListener('pointerup', late, true); removeEventListener('pointercancel', late, true); };
@@ -79,10 +81,11 @@ function MenuHost() {
   if (!m) return null;
   return createPortal(<div ref={ref} className="menu scroll" role="menu" style={p}>{m.items.map((i, k) => i.line ? <hr key={k} /> : <button key={k} type="button" role="menuitem" disabled={i.disabled} className={cx(i.warn && 'warn')} onClick={() => { setM(null); i.run?.(); }}>{i.icon ? <Icon name={i.icon} size={16} /> : i.checked != null && <Icon name="check" size={16} style={{ opacity: i.checked ? 1 : 0 }} />}<span className="clip">{i.label}</span></button>)}</div>, document.body);
 }
+/** It lies in the top layer: also over a dialog and the veil of the search. */
 function ToastHost() {
   const [t, setT] = useState<(Events['toast'] & { k: number }) | null>(null);
   useEffect(() => { let n = 0; let timer: ReturnType<typeof setTimeout>; const off = on('toast', (e) => { clearTimeout(timer); setT({ ...e, k: ++n }); timer = setTimeout(() => setT(null), e.action ? 6000 : 3200); }); return () => { off(); clearTimeout(timer); }; }, []);
-  return t && <div key={t.k} className="toast" role="status"><span>{t.text}</span>{t.action && <button type="button" onClick={() => { t.action!.run(); setT(null); }}>{t.action.label}</button>}</div>;
+  return t && <div key={t.k} className="toast" role="status" popover="manual" ref={(el) => { if (el && !el.matches(':popover-open')) el.showPopover(); }}><span>{t.text}</span>{t.action && <button type="button" onClick={() => { t.action!.run(); setT(null); }}>{t.action.label}</button>}</div>;
 }
 /** Mount once near the root. */
 export function Hosts() { return <><MenuHost /><ToastHost /></>; }

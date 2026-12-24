@@ -11,7 +11,8 @@ export interface Events {
   'focus:start': { minutes: number | null; note: string };
   'focus:end': { startedAt: number; seconds: number; /** Seconds, like `seconds`. */ planned: number | null; note: string; finished: boolean; /** Stretches between pauses, [epoch ms, seconds]. */ parts?: [number, number][] };
   'break:start': { minutes: number };
-  'break:end': Record<string, never>;
+  /** `out`: it ran out by itself. Otherwise somebody ended it. */
+  'break:end': { out: boolean };
   /** The room has come out of the dark after the start. */
   'room:lit': Record<string, never>;
   /** One short line at the bottom of the window. */

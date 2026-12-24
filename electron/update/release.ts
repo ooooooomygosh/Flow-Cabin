@@ -46,12 +46,15 @@ export function notesFromFeed(xml: string, tag: string): string {
 export const httpError = (status: number): Error => Object.assign(new Error(`HTTP ${status}`), { status });
 const page = (fetch: Fetch, url: string, accept: string) => fetch(url, { headers: { ...UA, Accept: accept }, signal: AbortSignal.timeout(15_000) });
 
+/** The package cannot be trusted: nothing of it is kept. */
+export const wrong = (): Error => new Error('更新包不对，没有装，可以去项目主页自己下载');
+
 export interface Release { version: string; tag: string; file: UpdateFile; url: string; notes: string }
 /** The newest release with the file for this machine, or only its version when `name` has nothing to look for. */
 export async function latestRelease(fetch: Fetch, feed: string, name: (version: string) => string): Promise<Release> {
   const res = await page(fetch, `${RELEASES}/latest`, 'application/json'); if (!res.ok) throw httpError(res.status);
   let tag = ''; try { tag = String((await res.json() as { tag_name?: string }).tag_name ?? ''); } catch { tag = decodeURIComponent(/\/releases\/tag\/([^/?#]+)$/.exec(res.url)?.[1] ?? ''); }
-  const version = tag.replace(/^v/, ''); if (!parseVersion(version)) throw new Error('发布页上没有可用的版本号');
+  const version = tag.replace(/^v/, ''); if (!parseVersion(version)) throw new Error('没有读到新版本，过一会儿再看');
   const base = `${RELEASES}/download/${encodeURIComponent(tag)}/`;
   const yml = await page(fetch, base + feed, '*/*'); if (!yml.ok) throw httpError(yml.status);
   const info = parseUpdateInfo(await yml.text()), want = name(version), file = info.files.find((f) => f.url === want);

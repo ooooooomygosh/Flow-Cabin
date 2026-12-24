@@ -37,8 +37,8 @@ function colour(track: Track, at: number): void {
   if (!track.cover) return;
   void tintOf(track.cover).then(({ paint }) => { const l = days.get().live; if (l?.track.id === track.id && l.tint !== paint) days.set({ live: { ...l, tint: paint } }); change(monthOf(dayOf(at)), (d) => setTint(d, track.id, paint)); });
 }
-/** Writes the song that is still sounding, so a crash costs seconds and not the song. */
-function checkpoint(): void { const l = days.get().live; if (l && heardMs(l) >= PLAY_FROM * 1000) change(monthOf(dayOf(l.at)), (d) => putPlay(d, l.at, heardMs(l) / 1000, l.track, l.tint === PLAIN ? undefined : l.tint)); }
+/** Writes the song that is still sounding, so a crash costs seconds and not the song. One that is held has been written when it stopped. */
+function checkpoint(): void { const l = days.get().live; if (l && l.since != null && heardMs(l) >= PLAY_FROM * 1000) change(monthOf(dayOf(l.at)), (d) => putPlay(d, l.at, heardMs(l) / 1000, l.track, l.tint === PLAIN ? undefined : l.tint)); }
 function started(track: Track): void {
   const l = days.get().live; if (l?.track.id === track.id) return; // the same song sounding again after a pause
   if (l) ended(l.track, l.at, heardMs(l) / 1000);
@@ -58,7 +58,7 @@ export function startRecording(): void {
   if (begun) return; begun = true;
   on('track:start', (e) => started(e.track));
   on('track:end', (e) => ended(e.track, e.startedAt, e.seconds));
-  player.subscribe((s, p) => { const l = days.get().live; if (!l || s.playing === p.playing) return; if (s.playing && l.since == null) days.set({ live: { ...l, since: performance.now() } }); else if (!s.playing && l.since != null) days.set({ live: { ...l, heard: heardMs(l), since: null } }); });
+  player.subscribe((s, p) => { const l = days.get().live; if (!l || s.playing === p.playing) return; if (s.playing && l.since == null) days.set({ live: { ...l, since: performance.now() } }); else if (!s.playing && l.since != null) { checkpoint(); days.set({ live: { ...l, heard: heardMs(l), since: null } }); } });
   on('focus:end', (e) => { const span: FocusSpan = { at: e.startedAt, sec: e.seconds, note: e.note, planned: e.planned, finished: e.finished, parts: (e as { parts?: [number, number][] }).parts }; change(monthOf(dayOf(e.startedAt)), (d) => putFocus(d, span)); });
   // These run before the page writes its waiting documents, so the song sounding at the last moment is among them.
   addEventListener('pagehide', checkpoint); document.addEventListener('visibilitychange', () => { if (document.hidden) checkpoint(); });

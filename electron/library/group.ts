@@ -1,5 +1,6 @@
 // Files → albums. Pure, so the rules can be tested without a disk.
 import path from 'node:path';
+import { LOOSE, faceOf, looseId, sleeved } from '../../src/shared/loose.ts';
 import type { Album, Track } from '../../src/shared/types.ts';
 import { discFolder, fromFolderName, splitArtists } from './names.ts';
 import { hash16, type FileMeta } from './tags.ts';
@@ -14,11 +15,11 @@ export const artUrl = (hash: string | undefined): string | undefined => (hash ? 
 interface Item { f: FileMeta; root: string; disc: number }
 interface Bucket { title: string; artist: string; items: Item[]; year?: number }
 
-/** `roots` are the folders the user added: loose files lying directly in one do not make an album. */
+/** `roots` are the folders and single files the user added: untagged songs lying directly in one are no record, they share a sleeve with the name of the folder. */
 export function group(files: FileMeta[], roots: string[] = [], folderCover: (dir: string) => string | undefined = () => undefined): { tracks: Track[]; albums: Album[] } {
   const top = new Set(roots), byDir = new Map<string, FileMeta[]>();
   for (const f of files) { const d = path.dirname(f.path); const l = byDir.get(d); if (l) l.push(f); else byDir.set(d, [f]); }
-  const tagged = new Map<string, Bucket>(), loose: Track[] = [];
+  const tagged = new Map<string, Bucket>(), sleeves = new Map<string, FileMeta[]>(), loose: Track[] = [];
   const put = (map: Map<string, Bucket>, key: string, b: Omit<Bucket, 'items'>, it: Item) => { const x = map.get(key); if (x) x.items.push(it); else map.set(key, { ...b, items: [it] }); };
 
   for (const [dir, list] of byDir) {
@@ -29,7 +30,7 @@ export function group(files: FileMeta[], roots: string[] = [], folderCover: (dir
       if (f.album) {
         const artist = f.albumArtist ?? '';
         put(tagged, artist ? `a\u0001${fold(artist)}\u0001${fold(f.album)}` : `d\u0001${root}\u0001${fold(f.album)}`, { title: f.album, artist }, item);
-      } else if (top.has(root) || named.size > 1) loose.push(track(f)); // a singles folder, not a record
+      } else if (top.has(f.path) || top.has(root) || named.size > 1) { const at = top.has(f.path) ? '' : root, l = sleeves.get(at); if (l) l.push(f); else sleeves.set(at, [f]); } // singles, not a record
       else {
         const n = fromFolderName(path.basename(root)), only = [...named][0];
         put(tagged, `d\u0001${root}\u0001${only ?? `?${fold(n.title)}`}`, { title: only ? list.find((x) => x.album)!.album! : n.title, artist: '', year: n.year }, item);
@@ -68,6 +69,10 @@ export function group(files: FileMeta[], roots: string[] = [], folderCover: (dir
       albums.push({ id, source: 'local', title: b.title, artists, ...(cover && { cover: artUrl(cover) }), ...(year && { year }), ...(released && { released }), ...(label && { label }), trackCount: b.items.length });
       for (const x of b.items) tracks.push(track(x.f, id, artUrl(x.f.cover ?? cover), b.title, discs > 1 ? x.disc : x.f.disc));
     }
+  }
+  for (const [dir, files] of sleeves) {
+    const id = looseId(hash16(`loose:${dir}`)), list = files.map((f) => sleeved(track(f), id)).sort((a, b) => natural(a.title, b.title));
+    albums.push({ id, source: 'local', title: dir ? path.basename(dir) || LOOSE : LOOSE, ...faceOf(list), trackCount: list.length }); for (const t of list) tracks.push(t); // one call does not take a hundred thousand of them
   }
   albums.sort((a, b) => natural(a.artists[0] ?? '\uffff', b.artists[0] ?? '\uffff') || (a.year ?? 9999) - (b.year ?? 9999) || natural(a.title, b.title));
   const order = new Map(albums.map((a, i) => [a.id, i]));

@@ -32,6 +32,7 @@ export function createLine(box: HTMLElement, still: HTMLCanvasElement, live: HTM
   let heard = -1e9, place = 0, kept: { at: number; till: number } | null = null, ready = 1, ill = 0, waits = 0; // the player is asked for its place eight times a second
   /** Where the song began and ended on the line when it was drawn last. */
   let from0 = 0, to0 = 0;
+  /** How much snow lies on the line. */ let white = scene.get().white ? 1 : 0;
   let raf = 0, timer: ReturnType<typeof setTimeout> | undefined, last = 0, awake = 0, dirty = true, t = 100 + Math.random() * 90, seen = '', alive = true;
 
   const look = {} as Look, wide = () => ease((W - 170) / 110), size1 = () => mix(SIZES[0], SIZES[1], wide()), base = () => { const k = wide(), y = H / 2 + hand.low * mix(1, .75, k); return k % 1 ? y : (Math.round(y * d) + (d === 1 ? .5 : 0)) / d; }, // a fine line wants whole pixels
@@ -54,9 +55,10 @@ export function createLine(box: HTMLElement, still: HTMLCanvasElement, live: HTM
   const wake = () => { awake = performance.now() + 700; heard = -1e9; plan(0); };
   const frame = (now: number) => {
     raf = 0; if (!alive) return; if (document.hidden || away() && now > awake) { last = 0; glow.k = 0; return; }
-    const dt = last ? Math.min(1.5, Math.max(.001, (now - last) / 1000)) : 1 / 60, quiet = calm.matches, s = player.get(), playing = s.playing && !s.loading; last = now; t += dt;
+    const back = !last, dt = last ? Math.min(1.5, Math.max(.001, (now - last) / 1000)) : 1 / 60, quiet = calm.matches, s = player.get(), playing = s.playing && !s.loading; last = now; t += dt;
     if (next) { fade = laid ? Math.max(0, fade - dt / .2) : 0; if (fade <= 0 || quiet) { hand.anew?.(); ({ hand, id } = next); next = null; hand.anew?.(); nums = own(id); cord.rest(); cord.stuff = hand.stuff; drawn = quiet ? 1 : 0; fade = 1; laid = true; u = -1; go = playing ? 1 : 0; ready = 1; } dirty = true; }
     else if (drawn < 1) { drawn = Math.min(1, drawn + Math.min(dt, .1) / 1.05); dirty = true; }
+    const lies = scene.get().white ? 1 : 0, air = theStage()?.wish; if (white !== lies) { const by = Math.min(dt, .1) / (air?.quick ? 3.2 : 12); white = back || quiet || !hand.winter || air?.fresh ? lies : lies ? Math.min(1, white + by) : Math.max(0, white - by); dirty = true; } // the pace of the stage; whoever comes in finds the season that is
     // where the song is
     const len = s.duration || song()?.duration || 0, there = len ? hold((heard < now - 120 || kept || held != null ? (heard = now, place = position()) : place) / len) : 0, a = x0(), L = Math.max(1, x1() - a); if (kept && (now > kept.till || Math.abs(there - kept.at) < .004)) kept = null; const want = held ?? kept?.at ?? there;
     if (u < 0 || quiet) u = want; else { const far = want - u; u = Math.abs(far) * L < .6 ? want : u + far * (1 - Math.exp(-dt * (held != null ? 34 : 8.5))); }
@@ -68,12 +70,12 @@ export function createLine(box: HTMLElement, still: HTMLCanvasElement, live: HTM
     if (now < moving || !(W > 0)) { const r = box.getBoundingClientRect(); at0 = { x: r.left, y: r.top }; } // only while the glass moves
     draw(dt);
     const quick = !!next || drawn < 1 || held != null || !cord.still || now < moving || tipK !== over || tip != null && Math.abs(tip - tipX) > .1 || Math.abs(want - u) * L > .3 || waits > 0 || ready !== far || ill !== bad || gripped !== grip, creep = playing && len && !held ? 1000 * len / L / d : Infinity;
-    plan(quick ? 0 : go !== on ? 33 : Math.max(33, Math.min(quiet ? Infinity : hand.next(look), creep)));
+    plan(quick ? 0 : go !== on ? 33 : Math.max(33, Math.min(quiet ? Infinity : hand.next(look), white !== lies ? 80 : Infinity, creep)));
   };
   const draw = (dt: number) => {
     if (!W) return; const s = player.get(), playing = s.playing && !s.loading, a = x0(), b = x1(), p = u < 0 || !id ? a - (id ? 0 : a) : a + (b - a) * u, sky = scene.get(), quiet = calm.matches, m = playing && !quiet && hand.hears ? levels() : null, light = lightAt(hourNow(sky.hour)), room = theStage();
     look.x0 = a; look.x1 = b; look.p = p; look.k = size1(); look.wide = wide(); look.t = t; look.dt = quiet ? 0 : dt; look.speed = quiet ? 0 : speed; look.go = go; look.beat = m?.beat ?? 0; look.loud = m?.rms ?? 0; look.held = gripped; look.own = nums; look.len = s.duration || song()?.duration || 0; look.id = id; look.d = d;
-    look.light = light === 'night' && !sky.lamp ? 'dim' : light; look.snow = sky.snow; look.wind = sky.wind; look.calm = quiet; look.flame = quiet || !hand.hears ? 0 : flame((room as unknown as { t?: number } | null)?.t ?? t, 1);
+    look.light = light === 'night' && !sky.lamp ? 'dim' : light; look.snow = sky.snow; look.white = ease(white); look.wind = sky.wind; look.calm = quiet; look.flame = quiet || !hand.hears ? 0 : flame((room as unknown as { t?: number } | null)?.t ?? t, 1);
     if ((a !== from0 || b !== to0) && b > a) { if (to0 > from0 && u >= 0) hand.carry?.(from0 + (to0 - from0) * u, p, (b - a) / (to0 - from0)); from0 = a; to0 = b; }
     const key = `${Math.round(p * d)} ${look.light}`; if (key !== seen) { seen = key; dirty = true; } const from = (g: CanvasRenderingContext2D) => { g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, CW, CH); g.translate(SIDE, OVER); };
     if (dirty) { // the line, when it has changed: the traveller is a pixel further, somebody pulls at it, it is being drawn

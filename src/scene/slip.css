@@ -9,7 +9,9 @@
 .slip input, .on-paper input, .on-paper textarea { color: var(--pen); font-family: var(--serif); font-weight: 700; } .slip input::placeholder, .on-paper input::placeholder, .on-paper textarea::placeholder { color: var(--pen-3); font-weight: 400; }
 .slip :focus-visible, .on-paper :focus-visible { outline-color: var(--mark); } .slip input:focus-visible, .on-paper input:focus-visible, .on-paper textarea:focus-visible { outline: none; }
 /* A word is small, what the hand can hit is not: this far beyond its own box a thing on paper answers. */
-:is(.pl-box, .pl-start, .pl-rounds, .pl-leaf, .pl-foot .say, .shop-sort, .shop-turn button, .shop-strip .all, .li-heart, .desk-slip .acts .say, .desk-slip > .say, .kitchen-slip .say, .on-way .say, .arrived .say, .bedtime .say) { position: relative; &::before { content: ''; position: absolute; inset: var(--reach, -8px); } }
+:is(.pl-box, .pl-start, .pl-rounds, .pl-leaf, .pl-foot .say, .shop-sort, .shop-turn button, .shop-strip .all, .li-heart, .ds-row > .say, .bedtime .say) { position: relative; &::before { content: ''; position: absolute; inset: var(--reach, -8px); } }
 /* Words that do something on paper. `do`: the one thing to do next. */
 .say { color: var(--pen-2); white-space: nowrap; transition: color var(--fast); } .say:hover, .say[aria-checked='true'] { color: var(--pen); }
 .do { color: var(--paper); background: var(--pen); border-radius: 2px; padding: 6px 15px; font-family: var(--serif); font-weight: 700; white-space: nowrap; transition: background var(--fast); } .do:hover { background: #46382c; } .do:active { translate: 0 1px; }
+/* The start (SceneView.tsx): first ink, then the whole window at once. */
+#root { transition: opacity .5s; } .dawn #root { opacity: 0; pointer-events: none; transition: none; }

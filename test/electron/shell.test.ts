@@ -49,9 +49,9 @@ test('only the tested commit is published', async () => {
 });
 
 test('the animals keep their place on the floor, half behind an edge, and come back when their screen is gone', () => {
-  const main = { x: 0, y: 30, width: 1920, height: 948 }, side = { x: 1920, y: 0, width: 1280, height: 800 }, { w, h, ground } = shapeOf('m', 'cat'), M = { width: w, height: h, minWidth: 260, minHeight: 200, maxWidth: 560, maxHeight: 420 }, hang = { side: .6, top: .3, bottom: UNDER.paws }, corner = { right: 48, bottom: -UNDER.card }, floor = main.y + main.height;
+  const main = { x: 0, y: 30, width: 1920, height: 948 }, side = { x: 1920, y: 0, width: 1280, height: 800 }, { w, h, ground } = shapeOf('m', 'cat'), M = { width: w, height: h, minWidth: w, minHeight: 200, maxWidth: w, maxHeight: 420 }, hang = { side: .5, top: .3, bottom: UNDER.paws }, corner = { right: 48, bottom: -UNDER.card }, floor = main.y + main.height;
   const standing = { x: 400, y: floor - ground - 2, width: w, height: h }; assert.deepEqual(fit(standing, [main, side], M, corner, hang), standing); assert.equal(fit({ ...standing, y: standing.y + 60 }, [main], M, corner, hang).y, standing.y, 'never lower than the floor');
-  const behind = { ...standing, x: -200 }; assert.deepEqual(fit(behind, [main], M, corner, hang), behind); assert.equal(fit({ ...standing, x: -260 }, [main], M, corner, hang).x, Math.round(-w * .6));
+  const behind = { ...standing, x: -300 }; assert.deepEqual(fit(behind, [main], M, corner, hang), behind); assert.equal(fit({ ...standing, x: -400 }, [main], M, corner, hang).x, -w / 2);
   assert.deepEqual(fit({ ...standing, x: 2400, y: 300 }, [main], M, corner, hang), { x: main.width - w - 48, y: floor - h + UNDER.card, width: w, height: h });
   assert.equal(fit(standing, [main], M, corner).y, floor - h, 'other windows hang over nothing');
 });

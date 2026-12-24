@@ -13,7 +13,7 @@ export const ANCHOR = .43;
 /** The lines around the sung one are written this much smaller. The same number as --s in lyrics.css. */
 const SMALL = .7;
 const BACK_AFTER = 3000, CLEAR_FOR = 2600;
-const BEHIND = [1, .34, .22, .16], BROWSE = .62;
+const BEHIND = [1, .42, .3, .24], BROWSE = .62;
 /** A line of more than two rows is set smaller, and smaller still while it does not leave room for the whole next one. */
 const FITS = [.8, .66], ROWS = 2, LEADING = 1.36;
 /** The empty edge above and below the letters of a row, in em: the padding in lyrics.css. */
@@ -146,7 +146,7 @@ export class Stage {
     for (const v of this.views) if (v.want !== v.op && (v.op > 0 || v.lit || !v.want)) this.dress(v); // what has to go leaves before it would be cut; what comes in waits for draw()
     if (named !== this.titled) { this.titled = named; this.on.named?.(named); }
   }
-  private dress(v: View): void { v.op = v.want; v.el.style.opacity = String(v.op); v.el.classList.toggle('ly-gone', !v.op); }
+  private dress(v: View): void { v.op = v.want; v.el.style.opacity = v.op ? `max(${v.op}, var(--ly-least))` : '0'; v.el.classList.toggle('ly-gone', !v.op); }
 
   private sync(t: number, now: number, mode: 'flow' | 'jump' | 'still' | 'settle'): void {
     const m = (this.moment = momentAt(this.rows, t)), lit = new Set(m.lit); let grown = false;

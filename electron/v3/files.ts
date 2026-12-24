@@ -1,6 +1,7 @@
 // Reads the files version 3 left in the data folder. Never writes there.
 import fs from 'node:fs';
 import path from 'node:path';
+import type { Rect } from '../shell/bounds.ts';
 import type { V3Data } from './convert.ts';
 
 const json = (file: string): unknown => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; } };
@@ -25,6 +26,12 @@ export function readV3Files(userData: string): V3Files | null {
     cover(id) { if (!/^[a-f\d]{16}$/.test(id)) return null; try { return fs.readFileSync(path.join(userData, 'local-music', 'covers', `${id}.jpg`)); } catch { return null; } },
     storage: has ? storage : null,
   };
+}
+
+/** Where the window of version 3 stood when it was closed. */
+export function readV3Window(userData: string): { main?: Rect; maximized?: boolean } {
+  const v = json(path.join(userData, 'window.json')) as (Rect & { maximized?: unknown }) | null; if (!v || typeof v !== 'object') return {};
+  const { x, y, width, height } = v; return { main: { x, y, width, height }, maximized: v.maximized === true };
 }
 
 /** A backup exported by version 3 (or 2, under its older name). null when the file is something else. */

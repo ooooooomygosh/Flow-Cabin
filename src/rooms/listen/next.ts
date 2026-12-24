@@ -22,10 +22,12 @@ export function lastOf(queue: readonly Track[], index: number): number {
   if (!id) return queue.length - 1; for (let j = index + 1; j < queue.length; j++) if (queue[j].albumId === id) last = j; else if (j === index + 1) return index; else break;
   return last;
 }
-/** Seconds of music left before it stops by itself: to a moment, to the end of this song, or of this record. null when nothing stops it. */
-export function restOf(s: Pick<PlayerState, 'queue' | 'index' | 'sleep' | 'time' | 'duration'>, record: boolean, now: number): number | null {
-  if (typeof s.sleep === 'number') return Math.max(0, (s.sleep - now) / 1000); if (!record && s.sleep !== 'track') return null;
-  let n = Math.max(0, (s.duration || s.queue[s.index]?.duration || 0) - s.time); if (record && s.sleep !== 'track') for (let j = s.index + 1, z = lastOf(s.queue, s.index); j <= z; j++) n += s.queue[j].duration ?? 240; return n;
+/** Where the last of these songs waits, from the one that is on: what was put in between is heard on the way. -1 when none is left. */
+export const endOf = (queue: readonly Track[], index: number, songs: ReadonlySet<string>): number => queue.findLastIndex((t, i) => i >= index && songs.has(t.id));
+/** Seconds of music left before it stops by itself: to a moment, to the end of this song, or of the one at `end`. null when nothing stops it. */
+export function restOf(s: Pick<PlayerState, 'queue' | 'index' | 'sleep' | 'time' | 'duration'>, end: number | null, now: number): number | null {
+  if (typeof s.sleep === 'number') return Math.max(0, (s.sleep - now) / 1000); if (end == null && s.sleep !== 'track') return null;
+  let n = Math.max(0, (s.duration || s.queue[s.index]?.duration || 0) - s.time); for (let j = s.index + 1; j <= (end ?? s.index); j++) n += s.queue[j].duration ?? 240; return n;
 }
 /** The share of the time that has gone. */
 export const waned = (left: number, long: number): number => (long > 0 ? Math.max(0, Math.min(1, 1 - left / long)) : 0);

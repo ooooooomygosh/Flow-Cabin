@@ -3,6 +3,8 @@ export type SceneId = 'house' | 'desk' | 'plan' | 'shop' | 'listen' | 'rest' | '
 export type StyleId = 'ink' | 'soft';
 /** day, dusk and night follow the clock. dim is the night with the lamp switched off. */
 export type Light = 'day' | 'dusk' | 'night' | 'dim';
+/** What there are paintings of: every light, and in a room whose lamp stays off by day also the day without sun. */
+export type Plate = Light | 'grey';
 export type Box = [x: number, y: number, w: number, h: number];
 export type Quad = [x: number, y: number][];
 
@@ -27,26 +29,24 @@ export interface Spot {
   /** What a thing looks like with the lamp out, painted dark already: it is there as far as the lamp has gone. */
   out?: boolean;
 }
-export interface ClipArt { file: string; box: Box; frames: number; fps: number; /** Frame where the pose is held, and for how many seconds. */ hold: number; rest: number; lights: Light[] }
 export type Air = 'snow' | 'rain' | 'steam' | 'dust' | 'embers';
 export interface SceneArt {
   size: [number, number];
   /** What has to stay in view when the window is narrower or flatter than the picture. */
   focus: [number, number];
-  lights: Light[];
+  lights: Plate[];
   layers: Layer[];
   spots: Record<string, Spot>;
   /** Things to click, front to back. */
   things: Record<string, Quad>;
-  clips: Record<string, ClipArt>;
   /** Where steam rises, light flickers, sparks fly. */
   steam?: [x: number, y: number, size: number][];
   fire?: Box;
   dust?: Box;
-  /** She leans on something and moves only a little, 0…1. */
   /** Where the sky can be seen, when it is only a corner of the picture: snow and rain fall there. */
   sky?: Box;
-  calm?: number;
+  /** She is drawn as parts that move by themselves (rig.json beside the paintings, src/stage/puppet). */
+  rig?: boolean;
   /** Her eyes are closed in the painting. */
   closed?: boolean;
   /** Surfaces that carry something of the app: a sheet, a wall, shelves. */
@@ -61,5 +61,7 @@ export interface SceneArt {
   toys?: Record<string, { box: Box; pivot: [number, number] }>;
   /** The house: a second picture with everything switched off and the order of the rooms in the zone map. */
   zones?: SceneId[];
+  /** Paintings of the same names without snow, in the folder `green`. */
+  green?: string[];
 }
-export interface LoopArt { file: string; box: Box; cols: number; rows: number; frames: number; fps: number; gain: Partial<Record<Light, [number, number, number]>> }
+export interface LoopArt { file: string; box: Box; cols: number; rows: number; frames: number; fps: number; gain: Partial<Record<Plate, [number, number, number]>> }

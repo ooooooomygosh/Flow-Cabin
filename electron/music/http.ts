@@ -20,7 +20,7 @@ export async function ask(fetch: Fetch, url: string, { who, timeout = 8000, ...i
     ({ status, headers } = r);
     text = await r.text();
   } catch (error) { throw networkError(error, who); }
-  if (text.length > MAX_CHARS) throw new MusicError('unknown', `${who}的回答太长了`);
+  if (text.length > MAX_CHARS) throw new MusicError('unknown', `${who}的回答读不了，过一会儿再试`);
   if (status === 404 || (status >= 200 && status < 300)) return { status, text, headers };
   throw fail.busy(who, new Error(`HTTP ${status}`));
 }

@@ -1,8 +1,8 @@
 // The painted record as a circle seen from the side: angles on it, and the gold line in its rim. Pure. Picture pixels.
 /** Middle and half axes of the record, and the ellipse of the gold line just inside its edge. Angles run clockwise from the right, as the record turns.
- *  The tone arm lies over the rim between `from + span` and `from`, so the line leaves that piece out. */
+ *  Between `from + span` and `from` the tone arm crosses the rim, at rest as well as in the last groove (needle.ts), so the line leaves that piece out. */
 const TAU = Math.PI * 2, deg = Math.PI / 180;
-export const RECORD = { x: 833, y: 602, rx: 148, ry: 33, from: 9 * deg, span: 300 * deg } as const;
+export const RECORD = { x: 833, y: 602, rx: 148, ry: 33, from: 27 * deg, span: 282 * deg } as const;
 const LINE = { x: 833, y: 602, rx: 143.5, ry: 31.4 } as const;
 /** From this share of the radius on, the hand has the gold line itself. */
 export const ON_RIM = .84;

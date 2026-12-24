@@ -68,10 +68,13 @@ export function leftovers(items: Item[], settled: string, today: string): Item[]
 /** Brings them to today, in their old order. An hour of yesterday means nothing today. */
 export function carry(items: Item[], left: Item[], today: string): Item[] { const ids = new Set(left.map((i) => i.id)); return [...items.filter((i) => !ids.has(i.id)), ...items.filter((i) => ids.has(i.id)).map(({ time: _, ...i }) => ({ ...i, day: today }))]; }
 
-/** What to do next today: what is due, then the first on the sheet that is not waiting for its hour. `last` was just put down: anything else comes before it. */
+const plain = (t: string) => t.trim().replace(/\s+/g, ' ').toLowerCase();
+/** The same words, however they were typed. */
+export const same = (a: string, b: string): boolean => plain(a) === plain(b);
+/** What to do next today: what one was at last and has not finished, then the first on the sheet without an hour. A thing with an hour is an appointment, and nobody sits down to that by himself: it comes only when there is nothing else, and not once its hour is over. */
 export function nextOf(items: Item[], now: number, last: string | null = null): Item | null {
-  const today = dayOf(now), todo = ofDay(items, today).filter(open), waits = (i: Item) => i.time != null && momentOf(today, i.time) > now + 10 * 60_000, byHour = (a: Item, b: Item) => late(a.time!) - late(b.time!);
-  const ready = [...todo.filter((i) => i.time != null && !waits(i)).sort(byHour), ...todo.filter((i) => i.time == null)]; return ready.find((i) => i.id !== last) ?? ready[0] ?? todo.sort(byHour)[0] ?? null;
+  const today = dayOf(now), todo = ofDay(items, today).filter(open), at = (i: Item) => momentOf(today, i.time!);
+  return todo.find((i) => i.id === last) ?? todo.find((i) => i.time == null) ?? todo.filter((i) => at(i) > now - 10 * 60_000).sort((a, b) => at(a) - at(b))[0] ?? null;
 }
 /** The moments between two instants at which something should be said, and the first one after them. */
 export function dueBetween(items: Item[], after: number, until: number): { due: Item[]; next: number | null } {

@@ -1,4 +1,5 @@
 // Loudness and hand-over arithmetic.
+import { recordId } from '../shared/loose.ts';
 import type { Track } from '../shared/types.ts';
 
 export const fromDb = (db: number) => 10 ** (db / 20);
@@ -17,7 +18,7 @@ export function levelGain(t: Track, album: boolean): number {
 }
 
 /** Names the record a track belongs to. Falls back to the printed album when there is no id. */
-export const recordOf = (t: Track): string => t.albumId ?? (t.album ? `${t.source}|${t.album}|${t.artists[0] ?? ''}` : t.id);
+export const recordOf = (t: Track): string => recordId(t) ?? (t.album ? `${t.source}|${t.album}|${t.artists[0] ?? ''}` : t.id);
 /** b follows a on the same record. */
 export function continues(a: Track, b: Track): boolean {
   if (a.id === b.id || recordOf(a) !== recordOf(b)) return false;

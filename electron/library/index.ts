@@ -190,6 +190,11 @@ export async function createLibrary(o: LibraryOptions) {
   }
   function use(next: string[]): void { for (const r of next) if (!roots.includes(r)) arrived.add(r); setRoots(next); text = undefined; void save(); scan(); }
   async function add(paths: string[], evenAway = false): Promise<boolean> { const next = await joined(paths, evenAway); if (next) use(next); return !!next; }
+  /** The songs in these files and folders. While a scan runs, a large folder is not waited for to its end: once no more of them come in a while, or after three seconds, those that are there will do. */
+  async function songsIn(paths: string[]): Promise<string[]> {
+    const at = await Promise.all(paths.map((p) => real(path.resolve(p)))), all = () => [...files.values()].filter((f) => at.some((p) => inside(p, f.path))).map((f) => `local:${f.id}`);
+    let ids = all(); for (let i = 0, was = -1; state.scanning && i < 80 && (!ids.length || (ids.length !== was && i < 12)); i++) { was = ids.length; await new Promise((r) => setTimeout(r, 250)); ids = all(); } return ids;
+  }
   function remove(dir: string): void {
     const before = roots; setRoots(roots.filter((r) => r !== dir && !(isAudio(r) && path.dirname(r) === dir)));
     if (running) { running.stop(); running = null; job++; }
@@ -203,7 +208,7 @@ export async function createLibrary(o: LibraryOptions) {
   }
 
   return {
-    snapshot, add, scan, joined, use, remove,
+    snapshot, add, scan, joined, use, remove, songsIn,
     get folders() { return folders(); }, get roots() { return roots; },
     /** The folder is somewhere else now. Its songs wait in `left` until they are found there. */
     async move(from: string, to: string): Promise<boolean> { if (!(await fs.promises.stat(to).catch(() => null))?.isDirectory()) return false; remove(from); return add([to]); },

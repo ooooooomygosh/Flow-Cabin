@@ -45,13 +45,13 @@ export function LyricPicker({ onClose }: { onClose: () => void }) {
 
   const use = async (raw: RawLyrics) => {
     if (!t) return; const before = chosenLyrics(t.id);
-    try { await chooseLyrics(t.id, raw); } catch { toast('这份里没有读到歌词'); return; }
+    try { await chooseLyrics(t.id, raw); } catch { toast('这份里没有读到歌词，换一份试试'); return; }
     onClose(); toast('歌词换好了', { label: '换回去', run: () => { if (before) void chooseLyrics(t.id, before); else resetLyrics(t.id); } });
   };
-  const open = async (f: File | undefined) => { if (!f) return; if (f.size > 4e6) { toast('这个文件太大，不像歌词'); return; } const text = decodeFile(new Uint8Array(await f.arrayBuffer())); await use({ format: sniff(text), text, from: '自己的文件' }); };
+  const open = async (f: File | undefined) => { if (!f) return; if (f.size > 4e6) { toast('这个文件太大，不像歌词，换一个试试'); return; } const text = decodeFile(new Uint8Array(await f.arrayBuffer())); await use({ format: sniff(text), text, from: '自己的文件' }); };
 
   const key = (e: KeyboardEvent) => { const n = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: found.length - 1 }[e.key]; if (n == null || !found.length) return; e.preventDefault(); e.stopPropagation(); const to = Math.max(0, Math.min(found.length - 1, n)); setAt(to); list.current?.querySelectorAll('button')[to]?.focus(); };
-  const note = state.status === 'wait' ? '正在找' : state.status === 'failed' ? '没连上找歌词的地方' : !found.length ? '没有找到，只留歌名再试试' : '', shown = found[Math.min(at, found.length - 1)];
+  const note = state.status === 'wait' ? '正在找' : state.status === 'failed' ? '没连上找歌词的地方，看看网络' : !found.length ? '没有找到，只留歌名再试试' : '', shown = found[Math.min(at, found.length - 1)];
 
   return (
     <div className="ly-pick" role="dialog" aria-label={lyrics.get().status === 'ok' ? '换一份歌词' : '找歌词'}>

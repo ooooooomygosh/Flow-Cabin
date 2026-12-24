@@ -64,7 +64,7 @@ export function createController(store: Store<PlayerState>, d: Deps) {
   let retryAt = 0;
   let waiting: { ac: AbortController; go: () => void } | null = null;
   let stopTicks: (() => void) | null = null, skipTimer: (() => void) | null = null, slow: (() => void) | null = null, longPause: (() => void) | null = null, dozeTimer: (() => void) | null = null;
-  let lastTick = 0, lastPos = 0, still = 0, dimmed = false;
+  let lastTick = 0, lastPos = 0, still = 0, dimmed = false, /** Seconds the next first sound takes to come up. 0: it is there at once. */ slowly = 0;
 
   const get = () => store.get(), show = (p: Partial<PlayerState>) => store.set(p);
   const showQueue = (p: Partial<PlayerState> = {}) => show({ queue: q.tracks as Track[], index: q.index, ...p });
@@ -125,7 +125,7 @@ export function createController(store: Store<PlayerState>, d: Deps) {
   /** Put the current queue entry on. `put` is set when the listener chose a record, as opposed to moving along the queue. */
   async function begin(o: { at?: number; put?: { album: Album | null } } = {}): Promise<void> {
     const id = ++run, at = o.at ?? 0, quick = clock.now() - lastSkip < 450; lastSkip = clock.now();
-    calm(); handing = false; engine.unjoin(); load?.abort(new Error('stopped')); close(false);
+    calm(); overslept(); handing = false; engine.unjoin(); load?.abort(new Error('stopped')); close(false);
     const track = q.tracks[q.index]; if (!track) { rest(); return; }
     const key = q.keys[q.index], ritual = o.put !== undefined && recordOf(track) !== lastRecord; if (!ritual) lastRecord = recordOf(track);
     let next: Ahead | null = null; if (ahead && ahead.key === key && !ahead.failed && at === 0 && !cur?.mending) { next = ahead; ahead = null; } else dropAhead();
@@ -147,15 +147,17 @@ export function createController(store: Store<PlayerState>, d: Deps) {
   }
   /** First sound of a cue, or the first after its address was renewed. */
   async function sound(s: Session): Promise<void> {
-    if (s.live || !s.cue) return; s.live = true; busy(true); // headphones may need a moment to wake up
+    if (s.live || !s.cue) return; s.live = true; busy(true); hush(); // headphones may need a moment to wake up
     try { await engine.start(s.cue, s.at > 0 ? 0.12 : 0.012); } catch (e) {
       if (cur !== s) return; const cause = (e as DeckError).cause;
       if (cause === 'blocked') { s.live = false; deaf(); return; }
       if (cause !== 'stopped') { s.live = false; throw trouble(await why(cause, s.track, s.url) ?? codeFor(cause, s.track)); }
       return;
     }
-    if (cur !== s) return; busy(false); if (!s.heard) open(s);
+    if (cur !== s) return; busy(false); rise(); if (!s.heard) open(s);
   }
+  /** The fader waits at nothing only while a song starts, and comes up from its first sound on: until then it may have to be fetched, or the way to the loudspeaker opened. */
+  const hush = () => { if (slowly) engine.dim(0, 0); }, rise = (seconds = slowly) => { if (slowly) engine.dim(1, seconds); slowly = 0; };
   /** The loudspeaker did not answer, or the browser wants a click first. */
   function deaf(): void { halt(); d.emit('toast', { text: '耳机或音箱没有响应，再按一次播放' }); }
   function changeRecord(album: Album | null, track: Track): Promise<void> {
@@ -243,7 +245,7 @@ export function createController(store: Store<PlayerState>, d: Deps) {
   }
   /** Stop with an entry of the queue ready to be started again. */
   function rest(index = q.index): void {
-    run++; calm(); load?.abort(new Error('stopped')); dropAhead(); engine.clear(0.12); if (cur?.cue && !cur.live) engine.drop(cur.cue); cur = null; ticking(false); busy(false);
+    run++; calm(); load?.abort(new Error('stopped')); dropAhead(); engine.clear(0.12); if (cur?.cue && !cur.live) engine.drop(cur.cue); cur = null; ticking(false); busy(false); rise(0.01);
     q = q.tracks.length ? { ...q, index } : EMPTY; laid(); showQueue({ playing: false, time: 0, duration: q.tracks[index]?.duration ?? 0, buffered: 0 });
   }
   /** The scene has put the record of the current entry down by itself. */
@@ -257,12 +259,12 @@ export function createController(store: Store<PlayerState>, d: Deps) {
     if (!get().playing || !s.live || s.mending) return;
     const p = position(); s.heard?.tick(now, p);
     // The laptop was closed. Nobody expects music when it is opened again.
-    if (gap > ASLEEP && p - lastPos < 2) { lastPos = p; pause(); return; }
+    if (gap > ASLEEP && p - lastPos < 2) { lastPos = p; pause(); overslept(); return; }
     still = p > lastPos + 0.02 || p < lastPos - 0.3 ? 0 : still + gap / 1000; lastPos = p;
     if (still > STALL) { still = 0; void mend('timeout'); return; }
     if (s.heard && s.heard.seconds > 0 && p > s.at + 10) { s.mended = false; fails = 0; }
     const len = lengthOf(), buffered = engine.read().buffered + s.from, end = s.limit ?? len; show({ time: p, duration: len, buffered });
-    const left = end - p, sleep = get().sleep;
+    const left = end - p, sleep = get().sleep; if (typeof sleep === 'number' && sleep <= now) { pause(); doze(); return; } // its own timer is late when the laptop was closed for a while
     if (sleep !== null && !dimmed) { const t = sleep === 'track' ? left : (sleep - now) / 1000, f = sleep === 'track' ? Math.min(DOZE, (end - s.from) / 3) : DOZE; if (t <= f && t > 0) { dimmed = true; engine.dim(0, t); } }
     if (s.limit !== undefined) { if (left <= 0.13) trial(s); return; } // a preview stops and says so: nothing follows by itself
     const to = comingUp(); if (!to || handing) return;
@@ -274,7 +276,7 @@ export function createController(store: Store<PlayerState>, d: Deps) {
   }
   function halt(): void { // stops time keeping but keeps everything in place
     const s = cur, p = position(); if (s) { if (s.live) { s.heard?.stop(clock.now(), p); engine.pause(); } s.at = Math.max(0, p); }
-    ticking(false); busy(false); handing = false; show({ playing: false, time: p });
+    ticking(false); busy(false); rise(0.01); handing = false; show({ playing: false, time: p });
     longPause?.(); longPause = clock.after(LONG_PAUSE, () => { if (!get().playing) { giveUp(); close(false); } }); // coming back hours later is a new listen
   }
 
@@ -286,16 +288,20 @@ export function createController(store: Store<PlayerState>, d: Deps) {
     if (typeof at === 'number') dozeTimer = clock.after(at - clock.now(), () => { pause(); doze(); });
   }
 
+  /** A time that went by while the laptop was closed or nothing was on: it was meant for the music of then. */
+  function overslept(): void { const { sleep } = get(); if (typeof sleep === 'number' && sleep <= clock.now()) setSleep(null); }
+
   /* commands */
-  function play(): void {
-    if (!q.tracks.length) { d.nothing?.(); return; } const s = cur;
+  /** `seconds`: the song comes up out of silence. */
+  function play(seconds = 0): void {
+    if (!get().playing) slowly = seconds; if (!q.tracks.length) { d.nothing?.(); return; } const s = cur;
     if (get().playing) { endWait(); return; } // already on its way: skip the rest of the record change
-    if (typeof get().sleep === 'number' && (get().sleep as number) <= clock.now()) setSleep(null);
+    overslept();
     if (!s || s.over || get().error) { fails = 0; void begin({ at: s?.over ? 0 : get().time }); return; }
     calm(); if (dimmed) { dimmed = false; engine.dim(1, 0.3); } show({ playing: true }); lastPos = s.at; ticking(true);
     if (s.mending || !s.cue) { busy(true); return; } // still loading: it starts by itself
     if (!s.live) { void sound(s).catch((e) => { if (cur === s) fail(e); }); return; }
-    const id = run; busy(true); engine.resume().then(() => { if (id !== run || cur !== s) return; busy(false); if (s.heard) s.heard.tick(clock.now(), position()); else open(s); }, (e: DeckError) => { if (id !== run || cur !== s || e.cause === 'stopped') return; if (e.cause === 'blocked') deaf(); else void mend(e.cause); });
+    const id = run; busy(true); hush(); engine.resume().then(() => { if (id !== run || cur !== s) return; busy(false); rise(); if (s.heard) s.heard.tick(clock.now(), position()); else open(s); }, (e: DeckError) => { if (id !== run || cur !== s || e.cause === 'stopped') return; if (e.cause === 'blocked') deaf(); else void mend(e.cause); });
   }
   function pause(): void { if (!get().playing) { giveUp(); return; } calm(); engine.unjoin(); halt(); }
   function next(): void { const n = step(); if (!q.tracks.length) return; fails = 0; if (!n) { close(false); rest(0); return; } q = n; void begin(); }

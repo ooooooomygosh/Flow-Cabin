@@ -13,9 +13,8 @@ export function createSayer(send: (s: Saying) => void, first = 4500, gap = 7000)
     down(): void { up = false; },
   };
 }
-export type Sayer = ReturnType<typeof createSayer>;
 
 const FULL = /^(ENOSPC|EDQUOT)$/, SHUT = /^(EACCES|EPERM|EROFS)$/;
 /** Trouble with the disk, which goes away by itself or by the person's hand. Not a reason to give anything up. */
 export const diskTrouble = (e: unknown): boolean => { const c = String((e as { code?: unknown } | null)?.code ?? ''); return FULL.test(c) || SHUT.test(c); };
-export const backupTrouble = (e: unknown): string => (FULL.test(String((e as { code?: unknown } | null)?.code ?? '')) ? '磁盘满了，备份和改动都存不下来，先腾出一点空间' : '备份没有存成，备份文件夹写不进去');
+export const backupTrouble = (e: unknown): string => (FULL.test(String((e as { code?: unknown } | null)?.code ?? '')) ? '磁盘满了，备份和改动都存不下来，先腾出一点空间' : '备份没有存成，数据文件夹写不进去，看看磁盘和权限');

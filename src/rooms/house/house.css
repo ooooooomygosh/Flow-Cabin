@@ -1,6 +1,4 @@
-.hs-name { pointer-events: none; padding: 6px 14px 7px; animation: hs-in var(--mid) var(--ease); } @keyframes hs-in { from { opacity: 0; translate: 0 5px; } }
-.hs-name p { display: flex; align-items: baseline; justify-content: center; gap: 10px; line-height: 20px; white-space: nowrap; } .hs-name b { font: 700 16px/20px var(--serif); letter-spacing: .04em; } .hs-name span { font-size: 12px; color: var(--pen-2); }
-.hs-name em { display: block; max-width: 260px; margin-top: 2px; font: 700 13px/19px var(--serif); font-style: normal; color: var(--mark); text-align: center; }
-.hs-hello { pointer-events: none; padding: 5px 16px 6px; font: 700 15px/20px var(--serif); animation: hs-in var(--slow) 1.2s var(--ease) backwards; }
+/* The name of the room under the pointer, a label on the beam. */
+.hs-name { pointer-events: none; padding: 0 14px; font: 700 15px/30px var(--serif); letter-spacing: .06em; animation: hs-in var(--fast) var(--ease); } @keyframes hs-in { from { opacity: 0; translate: 0 4px; } }
 /* The rooms for the keyboard. Their light and their name show where one is. */
 .hs-doors button { position: absolute; opacity: 0; pointer-events: none; }

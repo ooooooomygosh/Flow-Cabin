@@ -11,7 +11,7 @@ import { fakeClock, isFake, onClock, running } from './clock.ts';
 import { columnAt, columns } from './page.ts';
 import { findLyrics, lyrics, reloadLyrics } from './state.ts';
 import { ANCHOR, Stage } from './stage.ts';
-import { part, sizeOf } from './title.ts';
+import { part, sizeOf, whole } from './title.ts';
 import type { Lyrics } from './types.ts';
 import './lyrics.css';
 
@@ -34,7 +34,7 @@ function Name({ tail }: { tail?: ReactNode }) {
   const t = useCurrent(), ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => { ref.current?.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 560, easing: 'cubic-bezier(.22, .8, .24, 1)' }); }, [t?.id]);
   if (!t) return null; const [name, remark] = part(t.title), album = t.album && t.album !== t.title ? t.album : '';
-  return <div ref={ref} style={{ '--n': sizeOf(name) } as CSSProperties}><h2>{name}</h2>{remark && <h3>{remark}</h3>}<p><span>{names(t.artists)}</span>{album && <i>{album}</i>}{tail}</p></div>;
+  return <div ref={ref} style={{ '--n': sizeOf(name) } as CSSProperties}><h2 aria-label={name}>{whole(name)}</h2>{remark && <h3>{remark}</h3>}<p><span>{names(t.artists)}</span>{album && <i>{album}</i>}{tail}</p></div>;
 }
 function Still({ title, children }: { title: HTMLElement; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null); useLayoutEffect(() => { ref.current!.prepend(title); }, [title]);
@@ -43,7 +43,7 @@ function Still({ title, children }: { title: HTMLElement; children: ReactNode })
 function Under({ status, failed }: { status: string; failed?: boolean }) {
   if (status === 'loading') return <p className="ly-wait" role="status">正在找歌词</p>;
   if (failed) return <p className="leaves">歌词没取回来　<button type="button" onClick={reloadLyrics}>再试一次</button></p>;
-  return <><Wave />{status === 'none' && <p className="ly-find leaves"><button type="button" onClick={findLyrics}>找找歌词</button></p>}</>;
+  return <><Wave /><p className="ly-none leaves">{status === 'none' ? <>还没有这首的歌词　<button type="button" onClick={findLyrics}>找找看</button></> : '这首没有词'}</p></>;
 }
 
 /** The voice begins a breath after the needle is down, so the first sound of the line is never cut. */
@@ -61,7 +61,7 @@ function Flow({ data, title, look, under, named }: { data: Lyrics; title: HTMLEl
   useLayoutEffect(() => { if (drawn.current === look) return; drawn.current = look; stage.current?.restyle(); }, [look]); useLayoutEffect(() => stage.current?.cover(under), [under, data]);
   return <div ref={host} className="ly-stage" />;
 }
-const copy = (text: string) => void navigator.clipboard.writeText(text).then(() => toast('复制好了'), () => toast('没能复制，剪贴板被占用了'));
+const copy = (text: string) => void navigator.clipboard.writeText(text).then(() => toast('复制好了'), () => toast('没能复制，剪贴板被占用了，再试一次'));
 
 /** Words that nobody has timed: a booklet of columns, two of them open. It keeps pace with the song until a hand turns it. */
 const COLUMN = [15, 18], GUTTER = 2.4, ROW = 1.7; // in em: a column may be a little narrower, so that two are open in a small window as well

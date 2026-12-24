@@ -6,7 +6,7 @@ import { nav } from '../app/nav.ts';
 import { bridge } from '../bridge/index.ts';
 import { cloth } from '../lib/sleeve.ts';
 import { createStore } from '../lib/store.ts';
-import { hourNow, lightAt, scene } from '../scene/state.ts';
+import { hourNow, roomLight, scene } from '../scene/state.ts';
 import { thumb, type Thumb } from '../lib/thumb.ts';
 import type { Track } from '../shared/types.ts';
 import { levels, player } from '../player/index.ts';
@@ -129,7 +129,7 @@ export function Level({ className }: { className?: string }) {
   return <span ref={ref} className={cx('lib-level', className)} role="img" aria-label={on ? '正在播放' : '已暂停'}><i /><i /><i /><i /></span>;
 }
 /** The back wall of the shop: the same painted wood and one of its lamps. It follows the light and the hand of the rooms. */
-export function useRoom() { return scene.use((s) => { const l = lightAt(hourNow(s.hour)); return { style: s.style, light: !s.lamp && l !== 'day' ? 'dim' : l }; }); }
+export function useRoom() { return scene.use((s) => ({ style: s.style, light: roomLight(hourNow(s.hour)) })); }
 /** A brass rail with everything on it. */
 export const Rail = ({ style }: { style?: CSSProperties }) => <i className="lib-rail" style={style} />;
 /** The frame of every page here. It gives way when a panel opens beside it. */

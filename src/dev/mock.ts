@@ -27,6 +27,7 @@ export const LRC = `[00:00.50]窗外的雨下了一整夜\n[00:03.80]我把灯�
 /** Replaces the parts of the bridge that need a disk, then fills the stores. */
 export async function install(): Promise<void> {
   bridge.library.get = async () => ({ folders: ['/Users/me/Music/唱片'], tracks: albums.flatMap((a) => a.tracks!), albums, scanning: false });
+  bridge.sky.now = async () => null; bridge.sky.places = async () => [];
   bridge.music.album = async (id) => { const a = albums.find((x) => x.id === id); if (!a) throw Object.assign(new Error('gone'), { code: 'gone' }); return a; };
   bridge.music.resolve = async (t) => ({ url: t.url! });
   bridge.music.lyrics = async () => ({ format: 'lrc', text: LRC, from: '同名文件' });

@@ -4,8 +4,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { Album, SearchPage, Track } from '../../src/shared/types.ts';
+import { fromDoc } from '../../src/player/keep.ts';
 import { convertV3 } from '../../electron/v3/convert.ts';
-import { readV3Backup, readV3Files } from '../../electron/v3/files.ts';
+import { readV3Backup, readV3Files, readV3Window } from '../../electron/v3/files.ts';
+import { fit } from '../../electron/shell/bounds.ts';
 import { createFinder, namesOnShelf } from '../../electron/v3/find.ts';
 import { asText, diaryV3, writtenV3 } from '../../electron/v3/written.ts';
 
@@ -41,6 +43,14 @@ test('hearts, listening and focus of version 3', async () => {
   const twice = await convertV3(data, art, { 'days-2026-12': month }); assert.deepEqual(twice.months['2026-12'], month, 'importing again adds nothing');
 });
 
+test('the song that was on in version 3 is on again, with what waited behind it', async () => {
+  const on = async (deck: unknown, queue?: unknown) => { const { player } = await convertV3({ items, deck, queue }, art), d = fromDoc(player); return player && [d.queue.tracks.map((t) => t.title).join(), d.queue.index, d.time, d.state.from]; }, record = { kind: 'album', id: 'qq:album:000MkMni19ClKG', title: '叶惠美' };
+  assert.deepEqual(await on({ id: 'a1', index: 1, position: 130.4, duration: 269, playing: true }), ['以父之名,晴天', 1, 130.4, record]);
+  assert.deepEqual(await on({ id: 'a1', index: 0, position: 5 }, { ids: ['a2', 'track:0:p1', 'gone', 'track:9:p1', null, 's1'], repeat: 'off' }), ['以父之名,Nude,晴天,Nude,红豆', 0, 5, record]);
+  assert.deepEqual(await on({ id: 'p1', index: 1, position: 0 }), ['Nude,晴天', 1, 0, { kind: 'playlist', id: 'own:v3-p1', title: '夜车' }]); assert.deepEqual(await on({ id: 's1', index: 0, position: 9 }, 'x'), ['红豆', 0, 9, null]);
+  for (const nothing of [undefined, null, 'x', {}, { id: 'zz', index: 0 }, { id: 'a1', index: 7 }]) assert.equal(await on(nothing, { ids: ['a1'] }), undefined);
+});
+
 test('the files of version 3 are found, and only read', (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cabin-test-')); t.after(() => fs.rmSync(dir, { recursive: true, force: true })); assert.equal(readV3Files(dir), null);
   fs.mkdirSync(path.join(dir, 'local-music/covers'), { recursive: true }); fs.writeFileSync(path.join(dir, 'collection.json'), JSON.stringify({ version: 2, items })); fs.writeFileSync(path.join(dir, 'local-music.json'), JSON.stringify({ folders: [dir, 'relative', 3] })); fs.writeFileSync(path.join(dir, 'local-music/covers/0123456789abcdef.jpg'), 'jpg');
@@ -49,6 +59,11 @@ test('the files of version 3 are found, and only read', (t) => {
   // From before version 3, or when its own file is damaged: the way it kept them first.
   fs.mkdirSync(path.join(dir, 'local')); const rooms = { 'albumCircleRooms/else/items': [['b', { title: '别处的', artist: '谁' }], ['a', { title: '第二次' }]], 'albumCircleRooms/local-room/items': [['a', { title: '叶惠美', artist: '周杰伦', createdAt: now }], ['x', null], 5], 'users/me': [['c', { title: '不是唱片' }]] };
   fs.writeFileSync(path.join(dir, 'local', 'collection.json'), JSON.stringify({ collections: rooms })); assert.deepEqual(readV3Files(dir)!.items, [{ id: 'a', title: '叶惠美', artist: '周杰伦', createdAt: now, addedAt: new Date(now).toISOString() }, { id: 'b', title: '别处的', artist: '谁', addedAt: undefined }]);
+});
+test('the window opens where version 3 was closed', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cabin-test-')), file = path.join(dir, 'window.json'), side = { x: 1920, y: 0, width: 2560, height: 1400 }, at = () => fit(readV3Window(dir).main, [{ x: 0, y: 25, width: 1512, height: 919 }, side], { width: 1360, height: 850, minWidth: 1000, minHeight: 660 }); t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  assert.deepEqual(readV3Window(dir), {}); const usual = at(), there = { x: 2000, y: 80, width: 1500, height: 1000 }; fs.writeFileSync(file, JSON.stringify({ ...there, maximized: true, displayAdapted: true, desktopSink: false }));
+  assert.deepEqual(readV3Window(dir), { main: there, maximized: true }); assert.deepEqual(at(), there); for (const odd of ['{', '5', '{"desktopSink":true}', '{"x":"a"}']) { fs.writeFileSync(file, odd); assert.deepEqual(at(), usual); }
 });
 test('a backup file of version 3 is recognised', () => {
   const file = (o: object) => Buffer.from(JSON.stringify(o)), log = [{ start: now }];

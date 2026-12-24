@@ -25,8 +25,8 @@ export function createUpdater(o: UpdaterOptions) {
     if (status === 404) return '这个版本的文件还没传完，过一会儿再看';
     if (status === 403 || status === 429) return 'GitHub 暂时不让再问了，过一会儿再看';
     if (status || /ERR_|ENOTFOUND|ECONN|ETIMEDOUT|timeout|aborted|network|fetch failed/i.test(text)) return '连不上 GitHub，看看网络';
-    if (/ENOSPC/.test(text)) return '磁盘空间不够，更新包放不下';
-    return /[\u4e00-\u9fff]/.test(text) ? text : '更新出了问题，可以去发布页手动下载';
+    if (/ENOSPC/.test(text)) return '磁盘满了，更新包放不下，腾出一点空间再试';
+    return /[\u4e00-\u9fff]/.test(text) ? text : '更新出了问题，可以去项目主页自己下载';
   }
   const offer = (r: Release): UpdateState => { const why = manual(); return { status: 'available', version: r.version, ...(r.notes && { notes: r.notes }), ...(why && { message: why }) }; };
 
@@ -64,7 +64,7 @@ export function createUpdater(o: UpdaterOptions) {
         if (mac) { ready = await mac.stage(file, r.version); fs.rmSync(file, { force: true }); } else ready = file;
         set({ status: 'ready', ...base, progress: 1 }); return;
       }
-      if (mac) { if (await mac.swap(ready, r.version)) o.quit(); else if (mac.waiting()) { ready = null; stuck(r); } else { ready = null; set({ status: 'current', version: o.version, message: '已经装着更新的版本，重新打开就是' }); } return; }
+      if (mac) { if (await mac.swap(ready, r.version)) o.quit(); else if (mac.waiting()) { ready = null; stuck(r); } else { ready = null; set({ status: 'current', version: o.version, message: '已经装着更新的版本，重新打开小屋就是' }); } return; }
       await checked(ready, r.file.sha512); // it may have lain there for days
       // The installer finds the old folder itself, replaces it without questions and opens the cabin again.
       (o.launch ?? ((f, a) => { spawn(f, a, { detached: true, stdio: 'ignore' }).unref(); }))(ready, ['--updated', '/S', '--force-run']); o.quit();

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { HOME, LINES, TRIPS, lineOf, lineOn } from '../../src/rooms/train/lines.ts';
-import { PAWS, cutAbove, journey, keepsFor, lookAt, minutesTo, named, passing, speedAt, stopAt, whereAt } from '../../src/rooms/train/journey.ts';
+import { HOME, LINES, TRIPS, lineOn } from '../../src/rooms/train/lines.ts';
+import { PAWS, cutAbove, journey, lookAt, minutesTo, named, passing, speedAt, stopAt, whereAt } from '../../src/rooms/train/journey.ts';
 import { IDLE, MIN, begin, pause, read, resume } from '../../src/focus/machine.ts';
 
 test('every line leaves from the cabin and keeps its minutes', () => {
@@ -11,7 +11,7 @@ test('every line leaves from the cabin and keeps its minutes', () => {
     for (let i = 1; i < 12; i++) { const g = l.at[i] - l.at[i - 1]; assert.ok(Number.isInteger(g) && g >= 6 && g <= 11, `${l.name} ${l.stops[i]} ${g}`); }
     for (let i = 1; i < 12; i++) assert.ok(!([...l.stops[i]].length > 2 && [...l.stops[i - 1]].length > 2), `${l.name}: two long names side by side`);
   }
-  assert.equal(new Set(LINES.map((l) => l.id)).size, LINES.length); assert.equal(lineOf('gone').id, LINES[0].id);
+  assert.equal(new Set(LINES.map((l) => l.id)).size, LINES.length);
 });
 test('another line every day, the same one all day long', () => {
   const day = (n: number, h = 12) => new Date(2026, 11, 23 + n, h);
@@ -53,9 +53,6 @@ test('speed: gathers way, slows for a station, stands at the last one', () => {
 test('names stand where there is room, the one that matters first', () => {
   const all = named(12, 70, 5, () => 54); assert.ok(all.every(Boolean)); const few = named(12, 32, 5, () => 40); assert.ok(few[0] && few[5] && few[11] && !few[4] && !few[6]);
   for (let i = 0, last = -9; i < 12; i++) if (few[i]) { assert.ok((i - last) * 32 >= 47); last = i; }
-});
-test('getting off keeps the last station', () => {
-  const l = LINES[0], j = journey(l, 50 * 60); assert.equal(keepsFor(whereAt(j, 60), 60), null); const sec = l.at[2] * 60 + 40; assert.deepEqual(keepsFor(whereAt(j, sec), sec), { to: l.stops[2], min: l.at[2] + 1 });
 });
 test('a flat window loses the foot first, then the head, without a step', () => { assert.equal(cutAbove(0), 0); assert.equal(cutAbove(PAWS), 0); assert.equal(cutAbove(PAWS + 60), 60); });
 test('the picture is hung by what strip and bar leave free of it', () => {

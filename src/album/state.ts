@@ -7,6 +7,7 @@ import { current, player } from '../player/index.ts';
 import { focus } from '../focus/index.tsx';
 import { been, go, isScene, nav } from '../app/nav.ts';
 import { shown, theStage, wake } from '../scene/look.ts';
+import { scene } from '../scene/state.ts';
 import { ROOMS } from '../rooms/index.ts';
 import type { SceneId } from '../stage/types.ts';
 import { keep, type Kept } from './keep.ts';
@@ -79,7 +80,7 @@ export function openAlbum(id: string | null = null): void { out.set({ prints: []
 export function afterwards(): void {
   setTimeout(() => {
     openUp(); if (focus.get().mode === 'focus') return; // never into a session
-    const room = shown.get().at ?? been.get().last, no = pick(album.get().cats, room, Date.now(), Math.random()); if (no == null) return;
+    const room = shown.get().at ?? been.get().last, no = pick(album.get().cats, room, Date.now(), Math.random(), undefined, scene.get().white); if (no == null) return;
     const m: Moment = { no, at: Date.now() }; album.set((s) => ({ cats: [...s.cats, m] })); if (!document.hidden && shown.get().at && isScene(nav.get().view)) out.set((s) => ({ prints: [...s.prints.slice(-1), { id: catId(m), fresh: false }] }));
   }, 1800);
 }

@@ -18,7 +18,7 @@
     "types": "tsc --noEmit",
     "test": "node --test \"test/**/*.test.ts\"",
     "build:web": "vite build",
-    "build:electron": "node scripts/build-electron.mjs",
+    "build:electron": "node scripts/build-electron.mjs && node build/keys.mjs",
     "build": "npm run build:web && npm run build:electron",
     "start": "npm run build && electron .",
     "pack": "npm run build && node node_modules/electron/install.js && electron-builder --dir -c.electronDist=node_modules/electron/dist",
