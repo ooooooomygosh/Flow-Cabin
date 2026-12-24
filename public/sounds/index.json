@@ -1,0 +1,47 @@
+{
+ "rain": {
+  "file": "rain.opus",
+  "gain": 1,
+  "seconds": 116
+ },
+ "storm": {
+  "file": "storm.opus",
+  "gain": 1,
+  "seconds": 120
+ },
+ "wind": {
+  "file": "wind.opus",
+  "gain": 1,
+  "seconds": 150
+ },
+ "waves": {
+  "file": "waves.opus",
+  "gain": 1,
+  "seconds": 150
+ },
+ "fire": {
+  "file": "fire.opus",
+  "gain": 1,
+  "seconds": 70
+ },
+ "crickets": {
+  "file": "crickets.opus",
+  "gain": 1,
+  "seconds": 84
+ },
+ "birds": {
+  "file": "birds.opus",
+  "gain": 1,
+  "seconds": 130
+ },
+ "cafe": {
+  "file": "cafe.opus",
+  "gain": 1,
+  "seconds": 160
+ },
+ "train": {
+  "file": "train.opus",
+  "gain": 1,
+  "seconds": 140
+ }
+}

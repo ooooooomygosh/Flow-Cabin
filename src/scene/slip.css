@@ -1,0 +1,15 @@
+/* The hand of the scenes: what one writes on or reads there is paper, a slip of it lying in the painting. The pages and panels over the scenes are ink. */
+.stage { --paper: #f4ecdc; --paper-2: #e9dfca; --pen: #2b231c; --pen-2: rgba(43, 35, 28, .72); --pen-3: rgba(43, 35, 28, .5); --rule: rgba(43, 35, 28, .16); --mark: #8d4a3c; }
+.stage[data-light='dusk'] { --paper: #f0e2ca; --paper-2: #e4d4b8; } .stage[data-light='night'] { --paper: #e9dbc1; --paper-2: #dccba9; }
+/* With the lamp out paper is dark like everything else. A slip somebody reads or writes on comes back into the light. */
+.stage[data-light='dim'] { --paper: #6e665c; --paper-2: #645c53; --pen: #15110d; --pen-2: rgba(21, 17, 13, .88); --pen-3: rgba(21, 17, 13, .78); --rule: rgba(21, 17, 13, .3); --mark: #4a1c12; }
+.stage[data-light='dim'] :is(.slip, .on-paper):is(:hover, :focus-within) { --paper: #bdb2a3; --paper-2: #b0a595; --mark: #7c3a2d; }
+.stage[data-light='dim'] .do { background: #15110d; color: #cfc4b2; }
+.slip { color: var(--pen); background: var(--paper); border: 0; border-radius: 2px; box-shadow: 0 1px 0 rgba(0, 0, 0, .22), 0 8px 20px rgba(0, 0, 0, .3); transition: background 280ms var(--ease), color 280ms; }
+.slip input, .on-paper input, .on-paper textarea { color: var(--pen); font-family: var(--serif); font-weight: 700; } .slip input::placeholder, .on-paper input::placeholder, .on-paper textarea::placeholder { color: var(--pen-3); font-weight: 400; }
+.slip :focus-visible, .on-paper :focus-visible { outline-color: var(--mark); } .slip input:focus-visible, .on-paper input:focus-visible, .on-paper textarea:focus-visible { outline: none; }
+/* A word is small, what the hand can hit is not: this far beyond its own box a thing on paper answers. */
+:is(.pl-box, .pl-start, .pl-rounds, .pl-leaf, .pl-foot .say, .shop-sort, .shop-turn button, .shop-strip .all, .li-heart, .desk-slip .acts .say, .desk-slip > .say, .kitchen-slip .say, .on-way .say, .arrived .say, .bedtime .say) { position: relative; &::before { content: ''; position: absolute; inset: var(--reach, -8px); } }
+/* Words that do something on paper. `do`: the one thing to do next. */
+.say { color: var(--pen-2); white-space: nowrap; transition: color var(--fast); } .say:hover, .say[aria-checked='true'] { color: var(--pen); }
+.do { color: var(--paper); background: var(--pen); border-radius: 2px; padding: 6px 15px; font-family: var(--serif); font-weight: 700; white-space: nowrap; transition: background var(--fast); } .do:hover { background: #46382c; } .do:active { translate: 0 1px; }

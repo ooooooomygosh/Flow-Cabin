@@ -1,0 +1,7 @@
+/* What the pen draws: a box with its tick, and circles for the rounds. The same on the sheet, on the slip at the desk and in the panel. */
+.pl-box { flex: none; width: 32px; height: 32px; color: var(--pen); } .pl-box svg { display: block; } .pl-box .edge { opacity: .72; transition: opacity var(--fast); } .pl-box:hover .edge { opacity: 1; }
+.pl-box .tick { stroke: var(--mark); stroke-dasharray: 1 1.2; stroke-dashoffset: 1.1; transition: stroke-dashoffset 240ms var(--ease); } .pl-box[aria-checked='true'] .tick { stroke-dashoffset: 0; } .pl-box:not([aria-checked='true']):hover .tick { stroke-dashoffset: .62; opacity: .55; }
+.pl-round { display: block; overflow: visible; color: var(--mark); } .pl-round path { stroke: var(--pen-2); } .pl-round circle { transform-origin: 9px 9px; transition: transform .5s var(--ease); } .pl-round.faint path { stroke: var(--pen-3); stroke-dasharray: 2.6 3; }
+/* A round that has just been done is filled by hand, once to and fro. */
+.pl-round path.hatch { stroke: var(--mark); stroke-dasharray: 1 1.2; animation: pl-hatch 420ms .26s cubic-bezier(.4, .1, .5, 1) backwards; } @keyframes pl-hatch { from { stroke-dashoffset: 1.1; } }
+.pl-dots { flex: none; display: inline-flex; align-items: center; gap: 2px; } .pl-dots .pl-round { width: 12px; height: 12px; } .pl-dots.num { font-size: 12px; color: var(--pen-2); }

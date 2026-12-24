@@ -1,8 +1,0 @@
-@layer guards, reset, features, skin, overrides;
-@layer overrides {
-/* What is left of the 2.x finished room is the pet panel's stickers; the room itself (walnut, tea steam, lamp,
-   welcome) retired with the pixel cabin in 3.1. */
-/* The pet panel (portrait, input tally, mood, stickers, stamps) is the companion booklet: src/focus/companion-booklet.css. */
-.cat-panel .focus-unlocks fieldset > button { min-height: 38px; }
-.cat-accessory-preview { display: inline-block; width: 32px; height: 32px; vertical-align: middle; margin-right: 6px; image-rendering: pixelated; }
-}

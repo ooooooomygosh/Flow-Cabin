@@ -1,0 +1,21 @@
+/* The strokes that say how much. */
+.marks { display: block; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; overflow: visible; } .marks g { transition: opacity var(--fast); } .marks .full { fill: currentColor; stroke: none; }
+.scale { padding: 5px 0; cursor: pointer; touch-action: none; }
+
+/* The hour and the weather: a small print glued on a slip. */
+.sky { width: 236px; padding: 8px 8px 12px; font-size: 13px; line-height: 20px; }
+.sky .day { position: relative; cursor: grab; touch-action: none; } .sky .day.drag { cursor: grabbing; } .sky .day canvas { display: block; box-shadow: 0 0 0 1px rgba(43, 35, 28, .22); }
+.sky .orb { position: absolute; left: 0; top: 0; width: 20px; height: 20px; } .sky .orb svg { display: block; overflow: visible; transition: transform var(--fast) var(--ease); } .sky .day:hover .orb svg, .sky .day.drag .orb svg { transform: scale(1.16); }
+.sky .sun { fill: #fdeec8; } .sky .moon { fill: #f6ebcf; } .sky .orb svg > * { stroke: rgba(43, 35, 28, .28); stroke-width: .8; }
+.sky .real { position: absolute; left: -.5px; bottom: -4px; width: 1.5px; height: 9px; background: var(--mark); }
+.sky .when { display: flex; align-items: baseline; gap: 9px; padding: 9px 4px 7px; } .sky .when time { font: 700 22px/28px var(--serif); } .sky .when span { color: var(--pen-2); font-size: 12px; } .sky .when .say { margin-left: auto; font-size: 12px; color: var(--mark); }
+.sky .air { border-top: 1px solid var(--rule); margin: 0 4px; padding-top: 7px; } .sky .air > div { display: flex; align-items: center; justify-content: space-between; color: var(--pen); height: 27px; }
+.sky .air .say { font: 700 15px/27px var(--serif); padding: 0 16px 0 0; color: var(--pen-3); } .sky .air .on .say, .sky .air .say:hover { color: var(--pen); }
+
+/* Kept evenings: a page of stamps. */
+.evenings { display: grid; grid-template-columns: repeat(3, 84px); gap: 12px 14px; padding: 16px 17px 13px; } .evenings li { position: relative; }
+.evenings .stamp { display: block; width: 84px; height: 62px; filter: drop-shadow(0 1px 1px rgba(43, 35, 28, .34)); transition: transform var(--fast) var(--ease); } .evenings .stamp:not(:disabled):hover { transform: translateY(-2px); } .evenings .stamp:not(:disabled):active { transform: none; } .evenings canvas { display: block; }
+.evenings .name { display: block; margin-top: 5px; text-align: center; font: 700 13px/20px var(--serif); color: var(--pen-2); } .evenings .on .name { color: var(--mark); } .evenings li:hover .name { color: var(--pen); } .evenings .on:hover .name { color: var(--mark); }
+.evenings input { display: block; width: 100%; height: 20px; margin-top: 5px; text-align: center; font: 700 13px/20px var(--serif); border-radius: 0; box-shadow: 0 1px var(--mark); } .evenings input::selection { background: rgba(138, 106, 60, .28); color: inherit; }
+.evenings .ib { position: absolute; right: 5px; top: 5px; width: 20px; height: 20px; border-radius: 2px; background: #fbf4e6; color: #2b231c; opacity: 0; transition: opacity var(--fast); } .evenings .ib:hover { background: #fff; color: #2b231c; } .evenings li:hover .ib, .evenings .ib:focus-visible { opacity: 1; }
+.evenings .empty .stamp { filter: none; display: grid; place-items: center; border: 1px dashed var(--pen-3); color: var(--pen-2); border-radius: 1px; transition: color var(--fast), border-color var(--fast); } .evenings .empty .stamp:not(:disabled):hover { color: var(--pen); border-color: var(--pen-2); transform: none; } .evenings .empty .stamp:disabled + .name { opacity: .36; }

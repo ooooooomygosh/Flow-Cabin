@@ -1,0 +1,66 @@
+# Names of files, app id and signing identity are a promise to installed copies: version 3 updates itself only from
+# exactly these. Icons are found by their default names, build/icon.icns, .ico and .png.
+# `npm run pack` uses the Electron in node_modules; it is only fetched when it is not there yet.
+appId: com.albumcircle.desktop
+productName: 心流小屋
+copyright: GPL-3.0-only
+directories: { output: release, buildResources: build }
+asar: true
+# Long files are read from any position, which an archive cannot do.
+asarUnpack: [dist/music/**, dist/sounds/**]
+files:
+  - dist/**
+  - dist-electron/**
+  - package.json
+  - '!**/node_modules/**/*.{d.ts,md,map,markdown}'
+  - '!**/.DS_Store'
+extraResources:
+  - { from: LICENSE, to: LICENSE.txt }
+  - { from: electron/music/NOTICE.txt, to: NOTICE-music.txt }
+  - { from: dist-electron/THIRD-PARTY.txt, to: THIRD-PARTY.txt }
+  - { from: public/licenses, to: licenses }
+beforePack: ./build/notices.mjs
+npmRebuild: false
+electronLanguages: [zh-CN, zh_CN, en-US]
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+
+mac:
+  target: [dmg, zip]
+  category: public.app-category.music
+  identity: Flow Cabin Local Signing
+  hardenedRuntime: false
+  darkModeSupport: true
+  artifactName: FlowCabin-${version}-mac-${arch}.${ext}
+  extendInfo:
+    NSDesktopFolderUsageDescription: 读取你放在桌面上的音乐。
+    NSDocumentsFolderUsageDescription: 读取你放在「文稿」里的音乐。
+    NSDownloadsFolderUsageDescription: 读取你放在「下载」里的音乐。
+    NSRemovableVolumesUsageDescription: 读取移动硬盘里的音乐。
+    NSNetworkVolumesUsageDescription: 读取网络磁盘里的音乐。
+dmg: { title: '心流小屋 ${version}' }
+
+win:
+  target:
+    - { target: nsis, arch: [x64] }
+    - { target: portable, arch: [x64] }
+  artifactName: FlowCabin-${version}-${arch}-setup.${ext}
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: 心流小屋
+  deleteAppDataOnUninstall: false
+  installerLanguages: [zh_CN, en_US]
+  language: '2052'
+  runAfterFinish: true
+portable:
+  artifactName: FlowCabin-${version}-${arch}-portable.exe
+
+publish: { provider: github, owner: ooooooomygosh, repo: Flow-Cabin, releaseType: release }

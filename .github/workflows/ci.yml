@@ -1,105 +1,25 @@
 name: Checks
-
-# What this workflow proves, in order:
-#   1. 依赖装得上            npm ci（根项目 + desktop/）
-#   2. 单元测试全绿          npm test（桌面端 node:test + 根项目 node:test，含 CSS 设计系统守卫）
-#   3. 生产构建能出包        npm run build（index / promo / wallpaper / pet / mini / lyrics 六个入口）
-#   4. 隔离浏览器回归不回归   npm run test:*（固定演示数据 + 生成 WAV，不联网、不碰真实账号）
-# 这一串就是 CONTRIBUTING 里写的 `npm run check` + 浏览器回归；
-# 没有覆盖到的部分写在 docs/limitations.md，不要把绿灯当成真机验收。
 on:
   pull_request:
   push:
     branches: ['**']
   workflow_dispatch:
-
 permissions:
   contents: read
-
 concurrency:
-  group: checks-${{ github.workflow }}-${{ github.ref }}
+  group: checks-${{ github.ref }}
   cancel-in-progress: true
-
 jobs:
   test:
-    name: Unit tests, production build and browser regressions
+    name: Types, tests and build
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-          cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            desktop/package-lock.json
-      - name: Install root and desktop dependencies
-        run: |
-          npm ci --no-audit --no-fund
-          npm --prefix desktop ci --no-audit --no-fund
-      - name: Build desktop music adapter
-        run: npm --prefix desktop run build:music
-      - name: Run unit tests and production build (npm run check)
-        run: npm run check
-      - name: Install Chromium
-        working-directory: desktop
-        run: npx playwright install --with-deps chromium
-      - name: Verify the life cabin is the only home (stored classic choice ignored), shared album wall and phone entries
-        run: npm run test:interface
-      - name: Regress the record shelf, focus, playback feedback and beat sync
-        run: npm run test:journey && npm run test:browser && npm run test:focus-ui && npm run test:shelf-ui && npm run test:beat
-      - name: Run static web collection without a backend
-        run: npm run test:web-static
-      - name: Run full-screen home, persistent playback and furniture regressions
-        run: npm run test:home && npm run test:home-interactions && npm run test:lyrics
-      - name: Run Android playback React bridge regression
-        run: npm run test:native-playback
-      - name: Run promotional page interaction tests
-        run: npm run test:promo
-      - name: Run silent playback regressions
-        run: npm run test:playback
-      - name: Verify actual playback history
-        run: node --test src/player/playback-log.test.mjs
-        env:
-          PLAYBACK_LOG_BROWSER: '1'
-      - name: Run AI settings and letter regressions
-        run: npm run test:ai
-      - name: Run journal entry and recovery regressions
-        run: npm run test:journal
-      - name: Run permanent deletion and backup recovery regressions
-        run: npm run test:memory
-      - name: Run wordbook provenance and flip clock regressions
-        run: npm run test:study-ui
-      - name: Run production living room under native CSP
-        run: npm run test:room-production
-      - name: Run native device settings and local QR regression
-        run: npm run test:devices-ui
-      - name: Run earned souvenir persistence and recovery regressions
-        run: npm run test:souvenirs
-      - name: Save browser test evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: browser-smoke
-          path: |
-            desktop/test-results/interface-mode/
-            desktop/test-results/home-v21/
-            desktop/test-results/home-interactions/
-            desktop/test-results/web-static/
-            desktop/test-results/journey/
-            desktop/test-results/browser/
-            desktop/test-results/promo/
-            desktop/test-results/playback/
-            desktop/test-results/focus-ui/
-            desktop/test-results/shelf-ui/
-            desktop/test-results/beat-sync/
-            desktop/test-results/ai-beta/
-            desktop/test-results/journal-entries/
-            desktop/test-results/memory-deletion/
-            desktop/test-results/study-ui/
-            desktop/test-results/room-production/
-            desktop/test-results/devices-ui/
-            desktop/test-results/souvenirs/
-          if-no-files-found: warn
-          retention-days: 14
+        with: { node-version: '26', cache: npm }
+      - run: npm ci --no-audit --no-fund
+        env: { ELECTRON_SKIP_BINARY_DOWNLOAD: '1' }
+      - run: npm run types
+      - run: npm test
+      - run: npm run build

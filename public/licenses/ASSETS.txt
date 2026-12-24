@@ -1,0 +1,25 @@
+心流小屋 · 随软件附带的素材
+
+音乐
+  A Good Book (2019)、House in the Woods (2021) — Purrple Cat
+    https://purrplecat.com · CC BY 4.0 · https://creativecommons.org/licenses/by/4.0/
+    取自 https://archive.org/details/purrplecat-a-good-book 与 https://archive.org/details/purrplecat-house-in-the-woods，转成 Opus。
+  Don't Close Your Eyes (2007) — Josh Woodward
+    https://www.joshwoodward.com · CC BY 4.0，转成 Opus。
+
+环境声（都剪成了首尾相接的循环，并统一了响度）
+  窗上的雨 — Piotrek Żyła，Public Domain Mark 1.0，https://archive.org/details/aporee_51783_60423
+  大雨 — alas23/sala，Public Domain Mark 1.0，https://archive.org/details/aporee_61123_70270
+  雪风 — Angus Carlyle，Public Domain Mark 1.0，https://archive.org/details/aporee_65561_75722
+  海浪 — Josue Amador，Public Domain Mark 1.0，https://archive.org/details/aporee_61695_70974
+  炉火 — Piotrek Żyła，Public Domain Mark 1.0，https://archive.org/details/aporee_60408_69385
+  虫鸣 — Piotrek Żyła，Public Domain Mark 1.0，https://archive.org/details/aporee_51783_62256
+  鸟鸣 — Curtis James，Public Domain Mark 1.0，https://archive.org/details/aporee_53172_60759
+  咖啡馆 — Marble Toast，CC0 1.0，https://commons.wikimedia.org/wiki/File:Cafe_ambiance.ogg
+  车厢 — kaoss012，Public Domain Mark 1.0，https://archive.org/details/aporee_61409_70629
+
+画
+  小屋、房间、她、可颂和麻薯 — 为这间小屋画的，用了 AI 绘画工具，由手写的代码拼成会动的场景。
+
+字体
+  Flow Cabin Serif（思源宋体 CN 的子集），SIL Open Font License 1.1，全文见 OFL.txt。

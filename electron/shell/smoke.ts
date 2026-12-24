@@ -1,0 +1,140 @@
+// CABIN_SMOKE=1: the real app with a throw-away data folder and nothing on screen. Every door of the bridge is knocked on once.
+import { app } from 'electron';
+import fs from 'node:fs';
+import path from 'node:path';
+import { monitorEventLoopDelay } from 'node:perf_hooks';
+import type { Windows } from './windows.ts';
+
+export interface SmokeOptions { windows: Windows; daily(): void; dir: string; settled(): boolean; leave(): void }
+type Check = { name: string; ok: boolean; ms: number; got?: unknown };
+
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+async function until<T>(what: string, fn: () => T | Promise<T>, ms = 20_000): Promise<T> {
+  for (const end = Date.now() + ms; ;) { const v = await fn(); if (v) return v; if (Date.now() > end) throw new Error(`waited too long for ${what}`); await wait(100); }
+}
+
+/** Runs in the page. Each entry must hold; what it returns goes into the report. */
+const PAGE: Record<string, string> = {
+  'only the bridge is exposed': `typeof require === 'undefined' && typeof process === 'undefined' && window.cabin.window.isMini === false && ['mac', 'win', 'linux'].includes(cabin.platform) && cabin.version`,
+  'the bridge cannot be replaced': `(() => { try { window.cabin = 1; } catch {} return typeof cabin === 'object'; })()`,
+  'store.load': `cabin.store.load().then((d) => typeof d === 'object' && Object.keys(d))`,
+  'store.save': `cabin.store.save('smoke', { a: 1, 中: '文' }).then(() => cabin.store.load()).then((d) => d.smoke.a === 1 && d.smoke.中 === '文')`,
+  'store.save refuses a bad key': `cabin.store.save('../x', 1).then(() => false, (e) => e instanceof Error && e.message)`,
+  'store.backups': `cabin.store.backups().then((l) => Array.isArray(l) && l.length >= 1 && l)`,
+  'store.exportAll cancelled': `cabin.store.exportAll().then((v) => v === false)`,
+  'store.importAll cancelled': `cabin.store.importAll().then((v) => v === false)`,
+  'library.get': `cabin.library.get().then((s) => Array.isArray(s.tracks) && s.albums.every((a) => Array.isArray(a.tracks)) && [s.tracks.length, s.scanning])`,
+  'library.addFolder answers at once': `(async () => { const t = performance.now(), s = await cabin.library.addFolder(); return s.folders.length === 1 && Math.round(performance.now() - t) + ' ms'; })()`,
+  'library.onChange brings the songs': `new Promise((ok) => { const see = (s) => { if (s.tracks.length && !s.scanning) { off(); ok(s.albums.map((a) => [a.title, a.artists, a.tracks.length, a.cover, a.tracks[0] === s.tracks.find((t) => t.id === a.tracks[0].id)])); } }; const off = cabin.library.onChange(see); cabin.library.rescan().then(see); })`,
+  'library.addDropped with nothing usable': `cabin.library.addDropped([new File(['x'], 'x.mp3')]).then((v) => v === null)`,
+  'library.reveal': `(cabin.library.reveal('local:nope'), true)`,
+  'a local song streams by range': `(async () => { const t = (await cabin.library.get()).tracks[0], p = await cabin.music.resolve(t, 'high'), r = await fetch(p.url, { headers: { Range: 'bytes=4-7' } }), b = new Uint8Array(await r.arrayBuffer()), h = await fetch(p.url, { method: 'HEAD' }); return r.status === 206 && b.length === 4 && [p.url.slice(0, 14), r.headers.get('content-range'), r.headers.get('content-type'), String.fromCharCode(...b), h.headers.get('content-length')]; })()`,
+  'a local song plays': `(async () => { const t = (await cabin.library.get()).tracks[0], p = await cabin.music.resolve(t, 'high'), a = new Audio(p.url); a.crossOrigin = 'anonymous'; await a.play(); await new Promise((r) => setTimeout(r, 700)); const at = a.currentTime; a.currentTime = Math.max(0, a.duration - .4); await new Promise((r) => a.addEventListener('seeked', r, { once: true })); a.pause(); return at > .2 && [at, a.duration]; })()`,
+  'the sound reaches Web Audio': `(async () => { const t = (await cabin.library.get()).tracks[0], p = await cabin.music.resolve(t, 'high'), c = new AudioContext(), a = new Audio(); a.crossOrigin = 'anonymous'; a.src = p.url; const n = c.createAnalyser(); c.createMediaElementSource(a).connect(n); await a.play(); await new Promise((r) => setTimeout(r, 600)); const d = new Float32Array(n.fftSize); n.getFloatTimeDomainData(d); a.pause(); await c.close(); return Math.max(...d.map(Math.abs)) > .001 && Math.max(...d.map(Math.abs)); })()`,
+  'built-in music streams by range': `(async () => { const s = await (await fetch('./music/index.json')).text(), u = /"url":\\s*"(\\.[^"]+)"/.exec(s)?.[1], r = await fetch(u, { headers: { Range: 'bytes=0-3' } }); return r.status === 206 && (await r.text()) === 'OggS' && r.headers.get('content-range'); })()`,
+  'library.removeFolder': `(async () => { const s = await cabin.library.get(), n = await cabin.library.removeFolder(s.folders[0]); return n.tracks.length === 0 && n.folders.length === 0; })()`,
+  'music.sources': `cabin.music.sources.join() === 'qq,netease'`,
+  'music.accounts': `cabin.music.accounts().then((l) => l.length === 2 && l.every((a) => a.signedIn === false) && l)`,
+  'music.logout': `cabin.music.logout('qq').then((a) => a.signedIn === false)`,
+  ...Object.fromEntries(([['search', `'netease', 'album', 'x', 0`], ['album', `'netease:album:1'`], ['playlist', `'netease:playlist:1'`], ['mine', `'netease'`], ['resolve', `{ id: 'netease:1', source: 'netease', title: 'x', artists: ['y'] }, 'high'`], ['lyricCandidates', `{ id: 'netease:1', source: 'netease', title: 'x', artists: ['y'] }, 'x'`]] as const).map(([m, a]) => [`music.${m} without a network fails with a code`, `cabin.music.${m}(${a}).then((v) => Array.isArray(v) && 'empty', (e) => e instanceof Error && typeof e.code === 'string' && e.code)`])),
+  'music.lyrics without a network': `cabin.music.lyrics({ id: 'netease:1', source: 'netease', title: 'x', artists: ['y'] }).then((v) => v === null && 'none', (e) => e.code)`,
+  'window calls are taken': `(cabin.window.fullscreen(), cabin.window.minimize(), cabin.window.maximize(), cabin.window.close(), cabin.window.show(), true)`,
+  'window.onVisible and onFullscreen': `(cabin.window.onVisible(() => {})(), cabin.window.onFullscreen(() => {})(), true)`,
+  'media.nowPlaying': `(cabin.media.nowPlaying({ title: '一首歌', artist: '某人', playing: true }), true)`,
+  'app.autostart': `cabin.app.autostart().then((v) => v === false)`,
+  'app.update': `cabin.app.update.state().then(async (s) => s.status === 'idle' && (await cabin.app.update.check()).message)`,
+  'app.update.install': `cabin.app.update.install().then(() => true)`,
+  'app.openExternal and notify': `(cabin.app.openExternal('https://github.com'), cabin.app.notify('a', 'b'), true)`,
+  'fonts load': `document.fonts.ready.then(() => [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family).join() || 'none asked for')`,
+  'files outside dist stay closed': `Promise.all(['/../package.json', '/%2e%2e/package.json', '/..%2fpackage.json', '/%2e%2e%5cpackage.json', '/dist-electron/main.cjs'].map((p) => fetch('cabin://app' + p).then((r) => r.status))).then((l) => l.every((s) => s === 404) && l)`,
+  'unknown media is a 404': `fetch('cabin://media/0123456789abcdef').then((r) => r.status === 404)`,
+  'covers only from known hosts': `fetch('cabin://img/?u=' + encodeURIComponent('https://example.com/a.jpg')).then((r) => r.status === 403)`,
+  'the page cannot reach other hosts': `new Promise((ok) => { addEventListener('securitypolicyviolation', (e) => ok(e.effectiveDirective), { once: true }); fetch('https://example.com/').catch(() => {}); setTimeout(() => ok(false), 3000); })`,
+  'no inline script, no eval': `(() => { try { new Function('return 1')(); return false; } catch { return true; } })()`,
+  'no new windows': `window.open('https://example.com') === null`,
+  'outputs can be told apart': `navigator.mediaDevices.enumerateDevices().then((l) => { const o = l.filter((d) => d.kind === 'audiooutput'); return o.some((d) => d.groupId) && o.length; })`,
+  'the microphone is not asked for': `navigator.mediaDevices.getUserMedia({ audio: true }).then(() => false, (e) => e.name === 'NotAllowedError')`,
+  'no permissions': `navigator.permissions.query({ name: 'geolocation' }).then((p) => p.state === 'denied')`,
+};
+
+export async function runSmoke(o: SmokeOptions): Promise<void> {
+  const out = process.env.CABIN_SMOKE_OUT || o.dir, checks: Check[] = [], messages: string[] = []; let fatal = '';
+  const check = async (name: string, fn: () => unknown) => {
+    const t = Date.now(); let ok = false, got: unknown;
+    try { got = await Promise.race([Promise.resolve(fn()), wait(20_000).then(() => { throw new Error('no answer in 20 s'); })]); ok = !!got; } catch (e) { got = String((e as Error).message ?? e); }
+    checks.push({ name, ok, ms: Date.now() - t, ...(got !== true && { got }) });
+  };
+  const shot = async (w: Electron.BrowserWindow, name: string) => { const img = await w.webContents.capturePage(undefined, { stayHidden: true }); if (img.isEmpty()) return false; fs.writeFileSync(path.join(out, name), img.toPNG()); return img.getSize(); };
+  /** How bright the middle of the window is and how much it varies: a black or an even one is a scene that was not painted. */
+  const light = async (w: Electron.BrowserWindow): Promise<[number, number]> => {
+    const img = await w.webContents.capturePage(undefined, { stayHidden: true }), { width, height } = img.getSize(), px = img.toBitmap(), l: number[] = [];
+    for (let y = Math.round(height * .15); y < height * .8; y += 7) for (let x = Math.round(width * .1); x < width * .9; x += 7) { const i = (y * width + x) * 4; l.push((px[i] + px[i + 1] * 2 + px[i + 2]) / 4); }
+    const mean = l.reduce((a, b) => a + b, 0) / l.length; return [Math.round(mean), Math.round(Math.sqrt(l.reduce((a, b) => a + (b - mean) ** 2, 0) / l.length))];
+  };
+  const painted = (what: string, w: Electron.BrowserWindow) => until(what, async () => { const v = await light(w); return v[0] > 12 && v[1] > 12 && v; });
+  const pauses = monitorEventLoopDelay({ resolution: 10 }); pauses.enable(); // how long the window may have waited for this process
+  try {
+    fs.mkdirSync(out, { recursive: true });
+    const w = o.windows.main()!, c = w.webContents;
+    c.on('console-message', (e) => { if (e.level === 'error' || e.level === 'warning') messages.push(`${e.level}: ${e.message.slice(0, 300)}`); });
+    await check('the page mounts', () => until('the page', () => c.executeJavaScript(`(document.getElementById('root')?.childElementCount ?? 0) > 0 && document.getElementById('root').innerText.trim().length`)));
+    await check('app.ready arrives', () => until('app.ready', o.settled));
+    await check('headers', async () => { const r = await c.executeJavaScript(`fetch('cabin://app/index.html').then((r) => [r.status, r.headers.get('content-type'), r.headers.get('content-security-policy')])`) as [number, string, string]; return r[0] === 200 && r[2]?.includes("default-src 'self'") && r; });
+    await check('the house stands there, lit', () => painted('the house', w));
+    for (const [name, code] of Object.entries(PAGE)) { await check(name, () => c.executeJavaScript(code, true)); if (name === 'store.save') o.daily(); }
+    pauses.disable(); // the pictures below are encoded in this process and would count
+
+    await check('commands reach the page', async () => { const p = c.executeJavaScript(`new Promise((ok) => cabin.media.onCommand(ok))`) as Promise<string>; await wait(100); c.send('cabin:event', 'command', '"heart"'); return (await p) === 'heart'; });
+    await check('the page knows when it is hidden', async () => {
+      const p = c.executeJavaScript(`new Promise((ok) => { const l = [document.hidden]; document.addEventListener('visibilitychange', () => { l.push(document.hidden, document.visibilityState); if (l.length === 5) ok(l.join()); }); })`) as Promise<string>;
+      await wait(100); for (const v of [false, true]) c.send('cabin:event', 'visible', String(v)); return (await p) === 'false,true,hidden,false,visible';
+    });
+    await check('the shell can say something', async () => {
+      const p = c.executeJavaScript(`new Promise((ok) => addEventListener('cabin:say', (e) => ok([e.detail.text, e.detail.action?.label, typeof e.detail.action?.run].join()), { once: true }))`) as Promise<string>;
+      await wait(100); c.send('cabin:event', 'say', JSON.stringify({ text: '一句话', action: { label: '看看', call: 'app.showWritten' } })); return (await p) === '一句话,看看,function';
+    });
+    await check('navigation is refused', async () => { await c.executeJavaScript(`location.href = 'https://example.com/'; true`); await wait(300); return c.getURL().startsWith('cabin://app/') && c.getURL(); });
+    await check('the small window', async () => {
+      await c.executeJavaScript('cabin.window.mini(true)'); const m = (await until('the small window', () => o.windows.mini()))!;
+      await until('its page', () => m.webContents.executeJavaScript(`(document.getElementById('root')?.childElementCount ?? 0) > 0 && cabin.window.isMini`)); await wait(800);
+      await m.webContents.executeJavaScript('cabin.window.place({ x: 200, y: 200 }), cabin.window.through(true), cabin.window.through(false), true'); await until('a pet that is drawn', () => m.webContents.executeJavaScript(`!!document.querySelector('.pets canvas')`)); await wait(700); { const img = await m.webContents.capturePage(undefined, { stayHidden: true }), { width } = img.getSize(), px = img.toBitmap(); let seen = 0; for (let k = 3; k < px.length; k += 4 * 37) if (px[k] > 200) seen++; if (px[3] > 3 || px[(width - 1) * 4 + 3] > 3) throw new Error(`the corners are not clear: ${px[3]}`); if (seen < 40) throw new Error('nothing is drawn'); }
+      return { size: m.getSize(), at: m.getPosition(), top: m.isAlwaysOnTop(), everywhere: m.isVisibleOnAllWorkspaces(), shown: m.isVisible(), shot: await shot(m, 'mini.png') };
+    });
+    await check('both windows share a channel', async () => {
+      const m = o.windows.mini()!, p = m.webContents.executeJavaScript(`new Promise((ok) => { new BroadcastChannel('smoke').onmessage = (e) => ok(e.data); })`) as Promise<string>;
+      await wait(100); await c.executeJavaScript(`new BroadcastChannel('smoke').postMessage('hello')`); return (await p) === 'hello';
+    });
+    await check('a restore starts the page again', async () => {
+      const gone = new Promise<void>((ok) => c.once('did-finish-load', () => ok()));
+      await c.executeJavaScript(`(async () => { await cabin.store.save('smoke', { a: 2 }); const b = (await cabin.store.backups()).at(-1); await cabin.store.restore(b.id); })()`);
+      await gone; await until('the page', () => c.executeJavaScript(`(document.getElementById('root')?.childElementCount ?? 0) > 0`));
+      return c.executeJavaScript(`Promise.all([cabin.store.load(), cabin.store.backups()]).then(([d, b]) => d.smoke?.a !== 2 && b.some((x) => x.reason === 'before-restore') && b.map((x) => x.reason))`);
+    });
+    // One evening: the room and the record of a backup come back, the record plays, its words are there, and all of it is saved.
+    const text = (what: string) => c.executeJavaScript(`document.body.textContent.includes(${JSON.stringify(what)})`), press = (label: string) => c.executeJavaScript(`(() => { const b = document.querySelector('.dock [aria-label="${label}"]'); b?.click(); return !!b; })()`);
+    await check('a backup brings back the room and the record', async () => {
+      const again = async (code: string) => { const gone = new Promise<void>((ok) => c.once('did-finish-load', () => ok())); await c.executeJavaScript(code); await gone; await until('the bar', () => c.executeJavaScript(`!!document.querySelector('.dock .pp')`)); };
+      await again(`(async () => {
+        const off = cabin.library.onChange(() => {}); await cabin.library.addFolder(); let s; do { await new Promise((r) => setTimeout(r, 200)); s = await cabin.library.get(); } while (s.scanning || !s.tracks.length); off();
+        await cabin.store.save('player', { queue: s.albums[0].tracks, index: 0, time: 0, volume: .5, repeat: 'all', from: { kind: 'album', id: s.albums[0].id, title: s.albums[0].title } }); await cabin.store.save('been', { last: 'listen', room: 'listen' });
+        await cabin.store.restore((await cabin.store.backups()).at(-1).id); })()`);
+      await again(`(async () => { for (const b of await cabin.store.backups()) if (b.reason === 'before-restore') { await cabin.store.restore(b.id); break; } })()`);
+      return until('the song on the bar', () => c.executeJavaScript(`document.querySelector('.dk-name b, .li-names h2')?.textContent`));
+    });
+    await check('the room is painted', () => painted('the room', w));
+    await check('one press and it plays', async () => { await press('播放'); return until('the music', () => c.executeJavaScript(`!!document.querySelector('.dock [aria-label="暂停"]') && document.querySelector('.dk-tail').textContent.startsWith('0:02') && document.querySelector('.dk-tail').textContent`)); });
+    await check('its words are there', () => until('the words', () => text('唱到这一句')));
+    await check('the picture of the room', () => shot(w, 'room.png'));
+    await check('the evening is saved', async () => { await press('暂停'); await wait(900); return c.executeJavaScript(`cabin.store.load().then((d) => d.player.time > 1 && d.player.queue.length > 1 && d.been.last === 'listen' && [d.player.time, d.player.queue[d.player.index].title, d.been.last])`); });
+    await check('back to the house', async () => { await c.executeJavaScript(`document.querySelector('.strip button')?.click()`); await wait(600); return painted('the house', w); });
+    await check('nothing was shown', () => o.windows.all().every((x) => !x.isVisible()));
+    await wait(Number(process.env.CABIN_SMOKE_WAIT) || 2500);
+    await check('picture', () => shot(w, 'main.png'));
+    // Read by the caller once the process has ended: what the page saves on its last breath must be on disk.
+    await c.executeJavaScript(`addEventListener('pagehide', () => { cabin.store.save('smoke-last', { at: 'pagehide' }); }); true`);
+  } catch (e) { fatal = String((e as Error).stack ?? e); }
+  const failed = checks.filter((x) => !x.ok).length;
+  fs.writeFileSync(path.join(out, 'smoke.json'), JSON.stringify({ version: app.getVersion(), packaged: app.isPackaged, electron: process.versions.electron, data: o.dir, longestPause: Math.round(pauses.max / 1e6), failed, fatal, checks, messages: [...new Set(messages)] }, null, 1));
+  process.stdout.write(`smoke: ${checks.length - failed} of ${checks.length} passed${fatal ? ` — ${fatal}` : ''}\n`);
+  process.exitCode = failed || fatal ? 1 : 0; o.leave();
+}

@@ -1,0 +1,41 @@
+// Where things stand on the wall of the listening room, in window pixels. Pure.
+import { area } from '../../scene/area.ts';
+export interface Rect { x: number; y: number; w: number; h: number }
+export interface View { k: number; ox: number; oy: number }
+
+/** Painted: the left margin of the wall, the edge of the curtain, the top of the lamp shade, the sleeve (its left edge, and a hand above the board it stands on). */
+const LEFT = 64, CURTAIN = 950, SHADE = 386, SLEEVE = [337, 648] as const;
+/** The top of the sleeve, and how far to the right it is all that stands in the way of the words. */
+const BOARD = 432, TURN = 560;
+/** Everything written begins below the strip, in window pixels, whether the strip is there or not. */
+export const HEAD = 58;
+const SIZE = [1672, 941] as const, FOCUS = [.5, .42] as const;
+/** Never closer to the window than this: the time of a pointed line has to fit there. */
+const EDGE = 56;
+const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+
+/** The same sum as Stage.view: which part of the painting fills `r`. */
+export function viewOf(r: Rect): View {
+  const [w, h] = SIZE, k = Math.max(r.w / w, r.h / h) * 1.012; return { k, ox: clamp(r.x + r.w / 2 - FOCUS[0] * w * k, r.x + r.w - w * k, r.x), oy: clamp(r.y + r.h / 2 - FOCUS[1] * h * k, r.y + r.h - h * k, r.y) };
+}
+/** Left edge of everything written on this wall. */
+export const leftOf = (v: View): number => Math.max(v.ox + LEFT * v.k, EDGE);
+/** The line everything of the lyrics hangs from: `share` of the way between the top of the picture and the lamp. */
+export const lineOf = (v: View, top: number, share: number): number => { const t = Math.max(top, v.oy); return t + (v.oy + SHADE * v.k - t) * share; };
+export const heightOf = (v: View, top: number): number => Math.max(120, v.oy + SHADE * v.k - Math.max(top, v.oy));
+/** Short rows may go on below the shade of the lamp, down to the sleeve: by how much, and how far to the right. */
+export const belowOf = (v: View): { by: number; turn: number } => ({ by: (BOARD - SHADE) * v.k, turn: v.ox + TURN * v.k });
+/** Size of a sung line. */
+export const sizeAt = (k: number): number => clamp(54 * k, 27, 76);
+const ems = (r: Rect): number => { const v = viewOf(r); return (v.ox + CURTAIN * v.k - leftOf(v)) / sizeAt(v.k); };
+/** Width of a line in em. */
+export function measure(win: { w: number; h: number }, beside: boolean): number {
+  const em = Math.max(7, Math.min(18, ems(area(win.w, win.h, beside, 'listen')))); return Math.floor((em - .02) * 4) / 4 + .02; // quarters with a little air: rounding to pixels must not decide about a line break
+}
+/** Room for the small words between the margin and the sleeve, and where the last of them stands. */
+export function besideSleeve(v: View): { w: number; y: number } { return { w: v.ox + SLEEVE[0] * v.k - 24 * Math.min(1, v.k) - leftOf(v), y: v.oy + SLEEVE[1] * v.k }; }
+
+/** The slips on this wall. The songs of the record lie above its sleeve; another version of the words has the wall to itself. */
+const SONG = 33, FACE = 1016; // the height of a row on the slip; and where her hair begins: nothing lies over her face
+export function songsAt(v: View): { x: number; low: number; w: number; h: number } { const low = v.oy + BOARD * v.k - 6; return { x: leftOf(v), low, w: Math.max(260, Math.min(360, 300 * v.k)), h: Math.max(4, Math.floor((low - HEAD - 16) / SONG)) * SONG + 14 }; }
+export function pickerAt(v: View, area: { w: number; h: number }, low: number): { x: number; y: number; w: number; h: number } { const x = leftOf(v), y = HEAD + 2; return { x, y, w: Math.min(744, area.w - x - 24, v.ox + FACE * v.k - x), h: Math.min(500, area.h - low - y - 12) }; }

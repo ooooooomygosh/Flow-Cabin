@@ -1,52 +1,44 @@
-/* Mini player (380×92 window): a pocket deck in the cabin's 9-slice frame.
-   The song's own cover (or its generated sleeve) with the 48px pixel record
-   peeking out, the title, the artist or the current lyric line, progress and
-   volume; the controls replace only the status line, so the song stays readable. */
-@layer guards, reset, features, skin, overrides;
-@layer features {
-html, body, #root { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none; }
-.mini-bar { box-sizing: border-box; width: calc(100% - 2px); height: calc(100% - 2px); display: flex; align-items: center; gap: 8px; padding: 0 6px 0 4px; touch-action: none; color: var(--px-ink); font: 400 12px/16px var(--px-font-cn); -webkit-font-smoothing: none;
-  background: linear-gradient(var(--px-surface-2) 0 2px, var(--px-surface-card) 2px calc(100% - 4px), var(--px-surface) calc(100% - 4px)); border: 4px solid transparent; border-image: var(--px-frame-img) 2 / 4px; box-shadow: var(--px-shadow-1); cursor: default; }
-/* Pocket deck: the record sits behind the sleeve and slides out a little while it plays. */
-.mini-deck { position: relative; flex: none; width: 92px; height: 64px; }
-.mini-record { position: absolute; left: 36px; top: 8px; width: 48px; height: 48px; overflow: hidden; transition: translate var(--px-dur-med) steps(3, end); }
-.mini-bar.is-playing .mini-record { translate: 8px 0; }
-/* Lit rim (a hard 1px edge in brass, no blur) so the dark record reads against the dark frame. */
-.mini-record { filter: drop-shadow(1px 0 0 var(--px-border-hi)) drop-shadow(0 -1px 0 var(--px-border)); }
-.mini-record .pixel-record { display: block; width: 48px; height: 48px; image-rendering: pixelated; }
-.mini-sheen { position: absolute; inset: 0; overflow: hidden; opacity: .55; pointer-events: none; }
-.mini-sheen svg { display: block; width: 384px; height: 48px; }
-.mini-bar.is-playing .mini-sheen { opacity: 1; }
-.mini-bar.is-playing .mini-sheen svg { animation: mini-sheen 1s steps(8, end) infinite; }
-@keyframes mini-sheen { to { translate: -384px 0; } }
-.mini-sleeve.record-sleeve, .mini-cover { position: absolute; left: 0; top: 0; z-index: 1; width: 64px; height: 64px; box-shadow: 2px 2px 0 var(--px-shadow); }
-.mini-cover { display: block; object-fit: cover; background: var(--px-surface-2); image-rendering: auto; pointer-events: none; }
-.mini-copy { flex: 1; min-width: 0; display: grid; grid-template-rows: 16px 16px auto 24px; gap: 2px; align-content: center; }
-.mini-track { display: flex; gap: 4px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--px-ink); font-weight: 700; }
-.mini-liked { flex: none; font-style: normal; color: var(--px-warn); }
-.mini-artist, .mini-lyric { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--px-ink-dim); }
-.mini-lyric { color: var(--px-accent-hi); }
-.mini-progress { display: flex; align-items: center; gap: 6px; min-width: 0; height: 12px; }
-.mini-progress input[type=range] { flex: 1; min-width: 0; height: 10px; margin: 0; accent-color: var(--px-accent); cursor: pointer; }
-.mini-progress input[type=range]:disabled { cursor: default; }
-.mini-progress input.mini-volume { flex: none; width: 48px; }
-.mini-progress small { flex: none; font: 400 8px/8px var(--px-font-en); color: var(--px-ink-dim); font-variant-numeric: tabular-nums; }
-.mini-row { display: grid; min-width: 0; }
-.mini-row > * { grid-area: 1 / 1; }
-.mini-status { pointer-events: none; display: flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--px-ink-dim); transition: opacity var(--px-dur-fast) steps(2, end); }
-.mini-led { flex: none; width: 4px; height: 4px; background: var(--px-ink-muted); }
-.mini-bar.is-playing .mini-led { background: var(--px-good); }
-.mini-actions { position: relative; z-index: 1; display: flex; align-items: center; gap: 2px; opacity: 0; transition: opacity var(--px-dur-fast) steps(2, end); }
-.mini-bar:hover .mini-actions, .mini-bar:focus-within .mini-actions { opacity: 1; }
-.mini-bar:hover .mini-status, .mini-bar:focus-within .mini-status { opacity: 0; }
-.mini-actions button[aria-pressed=true] { color: var(--px-accent-hi); background: var(--px-surface-3); }
-.mini-actions button { display: grid; place-items: center; min-width: var(--px-hit); min-height: var(--px-hit); padding: 2px 4px; color: var(--px-ink); background: var(--px-surface-2); border: 2px solid var(--px-shadow); box-shadow: inset 2px 2px 0 #ffffff14; font: inherit; cursor: pointer; }
-.mini-actions button:hover { background: var(--px-surface-3); }
-.mini-actions button:active { translate: 1px 1px; box-shadow: none; }
-.mini-actions button.is-primary { margin-left: 2px; color: var(--px-ink-on-accent); background: var(--px-accent); box-shadow: inset 2px 2px 0 var(--px-accent-hi), inset -2px -2px 0 var(--px-accent-lo); }
-}
+/* The window itself is clear: only the animals and the card they sit on can be seen. */
+html.is-mini, .is-mini body, .is-mini #root { background: none; }
+.pets { position: fixed; inset: 0; overflow: hidden; user-select: none; -webkit-user-select: none; cursor: default; }
+.pets > canvas { position: absolute; z-index: 2; pointer-events: none; }
+/* Where they stand when there is no card: a soft patch on whatever lies below. */
+.pets > .ground { position: absolute; z-index: 0; border-radius: 50%; background: radial-gradient(closest-side, rgb(20 14 10 / .3), rgb(20 14 10 / .12) 55%, transparent); opacity: 0; transition: opacity var(--mid) var(--ease); pointer-events: none; }
+.pets > .ground.on { opacity: 1; }
 
-@layer overrides {
-.mini-pet{width:34px;height:40px;flex-shrink:0}.mini-pet .pixel-cat{width:100%;height:100%}
+.mini { position: absolute; z-index: 1; background: var(--ink); color: var(--text); border-radius: 6px; overflow: hidden; box-shadow: 0 0 0 1px rgb(0 0 0 / .35), 0 6px 14px rgb(12 8 5 / .28); opacity: 0; transform: translateY(8px); pointer-events: none; transition: opacity var(--mid) var(--ease), transform var(--mid) var(--ease), background-color var(--slow); }
+.mini.shown { opacity: 1; transform: none; pointer-events: auto; }
+.mini::after { content: ''; position: absolute; inset: 0; border: 1px solid var(--line); border-radius: inherit; pointer-events: none; }
+.mini .song { position: absolute; inset: 0; display: flex; align-items: center; gap: 14px; padding: 6px 14px 4px 12px; }
 
-}
+.mini-art { position: relative; flex: none; width: 64px; height: 64px; }
+.mini-art > .cover { width: 100%; border-radius: 2px; transition: transform var(--slow) var(--ease), opacity var(--mid) var(--ease); }
+.mini-disc { position: absolute; inset: 0; opacity: 0; transform: scale(.72); transition: transform var(--slow) var(--ease), opacity var(--mid) var(--ease); }
+.mini-disc svg { position: absolute; inset: 0; width: 100%; height: 100%; } .mini-disc .cover { position: absolute; inset: 23%; width: auto !important; border-radius: 50%; } .mini-disc > i { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: var(--ink); }
+.playing .mini-art > .cover { transform: scale(.54) rotate(8deg); opacity: 0; } .playing .mini-disc { opacity: 1; transform: none; }
+/* Thirty places a second are plenty for a disc of this size, whatever the display can do. */
+.mini-disc svg, .mini-disc .cover { animation: mini-spin 5.4s steps(162) infinite paused; } .playing .mini-disc :is(svg, .cover) { animation-play-state: running; } @keyframes mini-spin { to { transform: rotate(1turn); } }
+
+.mini-text { flex: 1; min-width: 0; padding-top: 4px; } .mini-title { display: flex; align-items: baseline; gap: 12px; height: 20px; } .mini-title b { flex: 1; min-width: 0; font: 700 14px/20px var(--serif); } .mini-title small { margin-left: 8px; font: 400 12px/20px var(--sans); color: var(--text-3); }
+.singing .mini-title b { font: 400 12px/20px var(--sans); color: var(--text-3); }
+.mini-clock { position: relative; display: flex; align-items: center; gap: 4px; font-size: 13px; line-height: 20px; color: var(--gold); font-variant-numeric: tabular-nums; } .mini-clock.break { color: var(--text-2); } .mini-clock.held { opacity: .55; } .mini-clock .act { position: absolute; right: 0; opacity: 0; transition: opacity var(--fast); } .mini.hover .mini-clock .act { opacity: 1; } .mini.hover .mini-clock:hover .num { opacity: 0; }
+.mini-row { position: relative; height: 46px; } .mini-say { position: absolute; inset: 0; transition: opacity var(--fast); }
+.mini-artist { font-size: 12px; line-height: 24px; color: var(--text-2); } .mini-artist.bad { color: var(--warn); } .singing .mini-artist { display: none; }
+.mini-line { overflow: hidden; white-space: nowrap; font: 700 16px/26px var(--serif); animation: mini-line .26s var(--ease); } .mini-line > span { display: inline-block; white-space: pre; position: relative; will-change: transform; } @keyframes mini-line { from { opacity: 0; transform: translateY(5px); } }
+.mini-below { font-size: 12px; line-height: 18px; color: var(--text-3); animation: mini-line .26s var(--ease); }
+/* A line that is wider than the card fades out where it goes on. */
+.mini-line.long { mask-image: linear-gradient(90deg, transparent, #000 var(--l, 0px), #000 calc(100% - var(--r, 0px)), transparent); }
+.mini-line .w { position: relative; display: inline-block; color: var(--text-3); } .mini-line .w::after { content: attr(data-t); position: absolute; left: 0; top: 0; color: var(--text); clip-path: inset(0 calc(100% - var(--p, 0) * 100%) 0 0); }
+.mini-keys { position: absolute; inset: 4px 0 0; height: 34px; display: flex; align-items: center; gap: 1px; margin-left: -7px; opacity: 0; pointer-events: none; transition: opacity var(--fast); } .mini-keys > span { flex: 1; }
+.mini.hover .mini-say, .mini:has(.mini-keys :focus-visible) .mini-say { opacity: 0; } .mini.hover .mini-keys, .mini:has(:focus-visible) .mini-keys { opacity: 1; pointer-events: auto; }
+.mini-key { display: grid; place-items: center; width: 31px; height: 31px; border-radius: 50%; color: var(--text-2); transition: color var(--fast), transform var(--fast); } .mini-key:hover { color: var(--text); } .mini-key:active { transform: scale(.92); } .mini-key.on { color: var(--gold); }
+
+.mini-groove { position: absolute; left: 0; right: 0; bottom: 0; height: 9px; cursor: pointer; touch-action: none; z-index: 1; } .mini-groove::before, .mini-groove i, .mini-groove u { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--line); transition: height var(--fast); } .mini-groove i, .mini-groove u { background: var(--gold); transform-origin: 0 50%; transform: scaleX(0); } .mini-groove u { opacity: 0; }
+.mini-groove:hover::before { height: 4px; } .mini-groove:hover i { height: 4px; } .mini-groove.drag i { opacity: .35; } .mini-groove.drag u { opacity: 1; height: 4px; }
+
+/* What it has brought, and what one can choose. */
+.mini .letter { position: absolute; inset: 0; padding: 20px 18px 0; } .mini .letter b { display: block; font: 700 15px/24px var(--serif); } .mini .letter p { display: flex; gap: 18px; margin-top: 6px; }
+.mini :is(.letter, .choices) button { font-size: 13px; line-height: 26px; color: var(--gold); white-space: nowrap; transition: color var(--fast); } .mini :is(.letter, .choices) button:hover { color: var(--text); } .mini :is(.letter, .choices) button.dim { color: var(--text-3); } .mini :is(.letter, .choices) button.dim:hover { color: var(--text); }
+.mini .choices { position: absolute; inset: 0; padding: 18px 18px 0; } .mini .choices p { display: flex; gap: 14px; height: 30px; align-items: center; } .mini .choices span { flex: 1; } .mini .choices button { color: var(--text-2); } .mini .choices [role=radio] { color: var(--text-3); } .mini .choices [aria-checked=true] { color: var(--gold); }
+.mini:is(.on-letter, .on-menu) { animation: mini-turn .24s var(--ease); } @keyframes mini-turn { from { opacity: .4; } }
+@media (prefers-reduced-motion: reduce) { .mini-disc svg, .mini-disc .cover { animation: none; } }

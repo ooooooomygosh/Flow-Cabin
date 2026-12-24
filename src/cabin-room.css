@@ -1,6 +1,0 @@
-/* Album artwork tiles (showroom artwork, its placeholder and the pixel-art canvas). */
-@layer guards, reset, features, skin, overrides;
-@layer features {
-.showroom-artwork{position:relative;display:block;width:100%;height:100%;aspect-ratio:1;overflow:hidden;background:#25221d}.showroom-artwork img{display:block;width:100%;height:100%;object-fit:cover;user-select:none}.showroom-art-placeholder{display:grid;place-content:center;text-align:center;gap:10px;height:100%;padding:12px;color:#d3c5ad}.showroom-art-placeholder strong{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;font-size:12px;line-height:16px}
-.pixel-artwork canvas{display:none;position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}.pixel-artwork canvas.is-painted{display:block}
-}

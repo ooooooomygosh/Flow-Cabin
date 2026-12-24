@@ -1,0 +1,14 @@
+/* The mantelpiece: every thing is its own knob, its label lies on the beam below it. Sizes are picture pixels. */
+.knob > div { width: 100%; height: 100%; cursor: pointer; touch-action: none; } .knob > div:focus-visible { outline: none; }
+.tagged { display: flex; justify-content: center; opacity: 0; transform: translateY(-4px); transition: opacity var(--fast), transform var(--mid) var(--ease); z-index: 1; } .tagged.on { opacity: 1; transform: none; }
+.tagged .slip { display: flex; align-items: center; gap: 13px; height: 38px; padding: 0 15px 0 14px; white-space: nowrap; } .tagged b { font: 700 19px/38px var(--serif); letter-spacing: .02em; } .tagged .marks { width: 96px; height: 16px; }
+.quiet .tagged { opacity: 0; }
+
+/* A tag on a string under the beam: how loud everything is together. */
+.hung { display: flex; flex-direction: column; align-items: center; filter: drop-shadow(0 4px 5px rgba(0, 0, 0, .32)); } .hung > svg { display: block; stroke: #c9b184; fill: #8a6a3c; stroke-width: 1.1; margin-bottom: -7px; position: relative; z-index: 1; pointer-events: none; }
+.hung .slip { position: relative; width: 100px; height: 47px; padding: 10px 0 0 1px; box-shadow: none; display: flex; align-items: center; justify-content: center; gap: 3px; cursor: pointer; touch-action: none; clip-path: polygon(12px 0, 88px 0, 100% 12px, 100% 100%, 0 100%, 0 12px); } .hung .slip::before { content: ''; position: absolute; left: 50%; top: 5px; width: 7px; height: 7px; margin-left: -3.5px; border-radius: 50%; background: #3a2c22; } .hung .marks { width: 57px; height: 20px; stroke-width: 2; }
+
+.glass canvas { display: block; width: 100%; height: 100%; transition: opacity 4s linear; }
+.door button { width: 100%; height: 100%; } .door button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.laid { animation: laid var(--mid) var(--ease); } @keyframes laid { from { opacity: 0; } }
+.bedtime { display: flex; align-items: center; gap: 14px; padding: 7px 12px; font-size: 13px; line-height: 20px; } .bedtime .say { color: var(--mark); }

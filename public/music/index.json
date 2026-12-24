@@ -1,0 +1,456 @@
+[
+ {
+  "id": "cabin:a-good-book",
+  "source": "cabin",
+  "title": "A Good Book",
+  "artists": [
+   "Purrple Cat"
+  ],
+  "cover": "./music/a-good-book/cover.jpg",
+  "year": 2019,
+  "released": "2019-08-14",
+  "about": "暖暖的爵士节拍，适合窝在旧图书馆里看书、写字、听雨。",
+  "trackCount": 10,
+  "credit": {
+   "text": "Purrple Cat · CC BY 4.0",
+   "url": "https://purrplecat.bandcamp.com/album/a-good-book"
+  },
+  "tracks": [
+   {
+    "id": "cabin:a-good-book/01",
+    "source": "cabin",
+    "title": "Bookworm",
+    "artists": [
+     "Purrple Cat"
+    ],
+    "album": "A Good Book",
+    "albumId": "cabin:a-good-book",
+    "cover": "./music/a-good-book/cover.jpg",
+    "duration": 193.44,
+    "no": 1,
+    "disc": 1,
+    "year": 2019,
+    "gain": -8.4,
+    "albumGain": -6.6,
+    "peak": 0.9772,
+    "url": "./music/a-good-book/01.opus"
+   },
+   {
+    "id": "cabin:a-good-book/02",
+    "source": "cabin",
+    "title": "Coffee Jelly",
+    "artists": [
+     "Purrple Cat"
+    ],
+    "album": "A Good Book",
+    "albumId": "cabin:a-good-book",
+    "cover": "./music/a-good-book/cover.jpg",
+    "duration": 128.902,
+    "no": 2,
+    "disc": 1,
+    "year": 2019,
+    "gain": -7.0,
+    "albumGain": -6.6,
+    "peak": 1.0,
+    "url": "./music/a-good-book/02.opus"
+   },
+   {
+    "id": "cabin:a-good-book/03",
+    "source": "cabin",
+    "title": "Tiny Ballerina",
+    "artists": [
+     "Purrple Cat"
+    ],
+    "album": "A Good Book",
+    "albumId": "cabin:a-good-book",
+    "cover": "./music/a-good-book/cover.jpg",
+    "duration": 177.707,
+    "no": 3,
+    "disc": 1,
+    "year": 2019,
+    "gain": -5.2,
+    "albumGain": -6.6,
+    "peak": 0.8913,
+    "url": "./music/a-good-book/03.opus"
+   },
+   {
+    "id": "cabin:a-good-book/04",
+    "source": "cabin",
+    "title": "I Have Too Many Feelings",
+    "artists": [
+     "Purrple Cat"
+    ],
+    "album": "A Good Book",
+    "albumId": "cabin:a-good-book",
+    "cover": "./music/a-good-book/cover.jpg",
+    "duration": 195.019,
+    "no": 4,
+    "disc": 1,
+    "year": 2019,
+    "gain": -6.3,
+    "albumGain": -6.6,
+    "peak": 1.0839,
+    "url": "./music/a-good-book/04.opus"
+   },
+   {
+    "id": "cabin:a-good-book/05",
+    "source": "cabin",
+    "title": "Summer Crush",
+    "artists": [
+     "Purrple Cat"
+    ],
+    "album": "A Good Book",
+    "albumId": "cabin:a-good-book",
+    "cover": "./music/a-good-book/cover.jpg",
+    "duration": 140.578,
+    "no": 5,
+    "disc": 1,
+    "year": 2019,
+    "gain": -6.4,
+    "albumGain": -6.6,
+    "peak": 1.0116,
+    "url": "./music/a-good-book/05.opus"
+   },
+   {
+    "id": "cabin:a-good-book/06",
+    "source": "cabin",
+    "title": "Another Dimension",
+    "artists": [
+     "Purrple Cat"
+    ],
+    "album": "A Good Book",
+    "albumId": "cabin:a-good-book",
+    "cover": "./music/a-good-book/cover.jpg",
+    "duration": 119.107,
+    "no": 6,
+    "disc": 1,
+    "year": 2019,
+    "gain": -7.2,
+    "albumGain": -6.6,
+    "peak": 1.0,
+    "url": "./music/a-good-book/06.opus"
+   },
+   {
+    "id": "cabin:a-good-book/07",
+    "source": "cabin",
+    "title": "Wait What",
+    "artists": [
+     "Purrple Cat"
+    ],
+    "album": "A Good Book",
+    "albumId": "cabin:a-good-book",
+    "cover": "./music/a-good-book/cover.jpg",
+    "duration": 166.68,
+    "no": 7,
+    "disc": 1,
+    "year": 2019,
+    "gain": -4.7,
+    "albumGain": -6.6,
+    "peak": 0.9441,
+    "url": "./music/a-good-book/07.opus"
+   },
+   {
+    "id": "cabin:a-good-book/08",
+    "source": "cabin",
+    "title": "Happy",
+    "artists": [
+     "Purrple Cat"
+    ],
+    "album": "A Good Book",
+    "albumId": "cabin:a-good-book",
+    "cover": "./music/a-good-book/cover.jpg",
+    "duration": 150.034,
+    "no": 8,
+    "disc": 1,
+    "year": 2019,
+    "gain": -7.2,
+    "albumGain": -6.6,
+    "peak": 0.9661,
+    "url": "./music/a-good-book/08.opus"
+   },
+   {
+    "id": "cabin:a-good-book/09",
+    "source": "cabin",
+    "title": "Fake Mustache",
+    "artists": [
+     "Purrple Cat"
+    ],
+    "album": "A Good Book",
+    "albumId": "cabin:a-good-book",
+    "cover": "./music/a-good-book/cover.jpg",
+    "duration": 214.027,
+    "no": 9,
+    "disc": 1,
+    "year": 2019,
+    "gain": -6.7,
+    "albumGain": -6.6,
+    "peak": 0.955,
+    "url": "./music/a-good-book/09.opus"
+   },
+   {
+    "id": "cabin:a-good-book/10",
+    "source": "cabin",
+    "title": "Sad Ending",
+    "artists": [
+     "Purrple Cat"
+    ],
+    "album": "A Good Book",
+    "albumId": "cabin:a-good-book",
+    "cover": "./music/a-good-book/cover.jpg",
+    "duration": 150.558,
+    "no": 10,
+    "disc": 1,
+    "year": 2019,
+    "gain": -6.3,
+    "albumGain": -6.6,
+    "peak": 0.955,
+    "url": "./music/a-good-book/10.opus"
+   }
+  ]
+ },
+ {
+  "id": "cabin:house-in-the-woods",
+  "source": "cabin",
+  "title": "House in the Woods",
+  "artists": [
+   "Purrple Cat"
+  ],
+  "cover": "./music/house-in-the-woods/cover.jpg",
+  "year": 2021,
+  "released": "2021-10-25",
+  "about": "沿着安静的林间小路走，树后面有一间亮着灯的小屋。",
+  "trackCount": 10,
+  "credit": {
+   "text": "Purrple Cat · CC BY 4.0",
+   "url": "https://archive.org/details/purrplecat-house-in-the-woods"
+  },
+  "tracks": [
+   {
+    "id": "cabin:house-in-the-woods/01",
+    "source": "cabin",
+    "title": "Silent Wood",
+    "artists": [
+     "Purrple Cat"
+    ],
+    "album": "House in the Woods",
+    "albumId": "cabin:house-in-the-woods",
+    "cover": "./music/house-in-the-woods/cover.jpg",
+    "duration": 187.656,
+    "no": 1,
+    "disc": 1,
+    "year": 2021,
+    "gain": -2.9,
+    "albumGain": -3.1,
+    "peak": 0.9772,
+    "url": "./music/house-in-the-woods/01.opus"
+   },
+   {
+    "id": "cabin:house-in-the-woods/02",
+    "source": "cabin",
+    "title": "Stranded",
+    "artists": [
+     "Purrple Cat"
+    ],
+    "album": "House in the Woods",
+    "albumId": "cabin:house-in-the-woods",
+    "cover": "./music/house-in-the-woods/cover.jpg",
+    "duration": 216.07,
+    "no": 2,
+    "disc": 1,
+    "year": 2021,
+    "gain": -2.1,
+    "albumGain": -3.1,
+    "peak": 0.9661,
+    "url": "./music/house-in-the-woods/02.opus"
+   },
+   {
+    "id": "cabin:house-in-the-woods/03",
+    "source": "cabin",
+    "title": "Ghost Town",
+    "artists": [
+     "Purrple Cat"
+    ],
+    "album": "House in the Woods",
+    "albumId": "cabin:house-in-the-woods",
+    "cover": "./music/house-in-the-woods/cover.jpg",
+    "duration": 188.702,
+    "no": 3,
+    "disc": 1,
+    "year": 2021,
+    "gain": -2.8,
+    "albumGain": -3.1,
+    "peak": 1.0116,
+    "url": "./music/house-in-the-woods/03.opus"
+   },
+   {
+    "id": "cabin:house-in-the-woods/04",
+    "source": "cabin",
+    "title": "Long Day",
+    "artists": [
+     "Purrple Cat"
+    ],
+    "album": "House in the Woods",
+    "albumId": "cabin:house-in-the-woods",
+    "cover": "./music/house-in-the-woods/cover.jpg",
+    "duration": 185.862,
+    "no": 4,
+    "disc": 1,
+    "year": 2021,
+    "gain": -3.5,
+    "albumGain": -3.1,
+    "peak": 0.9772,
+    "url": "./music/house-in-the-woods/04.opus"
+   },
+   {
+    "id": "cabin:house-in-the-woods/05",
+    "source": "cabin",
+    "title": "Through the Trees",
+    "artists": [
+     "Purrple Cat"
+    ],
+    "album": "House in the Woods",
+    "albumId": "cabin:house-in-the-woods",
+    "cover": "./music/house-in-the-woods/cover.jpg",
+    "duration": 192.319,
+    "no": 5,
+    "disc": 1,
+    "year": 2021,
+    "gain": -3.7,
+    "albumGain": -3.1,
+    "peak": 0.9661,
+    "url": "./music/house-in-the-woods/05.opus"
+   },
+   {
+    "id": "cabin:house-in-the-woods/06",
+    "source": "cabin",
+    "title": "A Place to Hide",
+    "artists": [
+     "Purrple Cat"
+    ],
+    "album": "House in the Woods",
+    "albumId": "cabin:house-in-the-woods",
+    "cover": "./music/house-in-the-woods/cover.jpg",
+    "duration": 175.281,
+    "no": 6,
+    "disc": 1,
+    "year": 2021,
+    "gain": -3.5,
+    "albumGain": -3.1,
+    "peak": 0.9661,
+    "url": "./music/house-in-the-woods/06.opus"
+   },
+   {
+    "id": "cabin:house-in-the-woods/07",
+    "source": "cabin",
+    "title": "Discovery",
+    "artists": [
+     "Purrple Cat"
+    ],
+    "album": "House in the Woods",
+    "albumId": "cabin:house-in-the-woods",
+    "cover": "./music/house-in-the-woods/cover.jpg",
+    "duration": 144.026,
+    "no": 7,
+    "disc": 1,
+    "year": 2021,
+    "gain": -1.8,
+    "albumGain": -3.1,
+    "peak": 0.9016,
+    "url": "./music/house-in-the-woods/07.opus"
+   },
+   {
+    "id": "cabin:house-in-the-woods/08",
+    "source": "cabin",
+    "title": "Pitter Patter",
+    "artists": [
+     "Purrple Cat"
+    ],
+    "album": "House in the Woods",
+    "albumId": "cabin:house-in-the-woods",
+    "cover": "./music/house-in-the-woods/cover.jpg",
+    "duration": 180.169,
+    "no": 8,
+    "disc": 1,
+    "year": 2021,
+    "gain": -3.4,
+    "albumGain": -3.1,
+    "peak": 0.9772,
+    "url": "./music/house-in-the-woods/08.opus"
+   },
+   {
+    "id": "cabin:house-in-the-woods/09",
+    "source": "cabin",
+    "title": "Dark Forest",
+    "artists": [
+     "Purrple Cat"
+    ],
+    "album": "House in the Woods",
+    "albumId": "cabin:house-in-the-woods",
+    "cover": "./music/house-in-the-woods/cover.jpg",
+    "duration": 134.773,
+    "no": 9,
+    "disc": 1,
+    "year": 2021,
+    "gain": -4.2,
+    "albumGain": -3.1,
+    "peak": 0.9772,
+    "url": "./music/house-in-the-woods/09.opus"
+   },
+   {
+    "id": "cabin:house-in-the-woods/10",
+    "source": "cabin",
+    "title": "Waiting for the Sun",
+    "artists": [
+     "Purrple Cat"
+    ],
+    "album": "House in the Woods",
+    "albumId": "cabin:house-in-the-woods",
+    "cover": "./music/house-in-the-woods/cover.jpg",
+    "duration": 190.296,
+    "no": 10,
+    "disc": 1,
+    "year": 2021,
+    "gain": -3.3,
+    "albumGain": -3.1,
+    "peak": 0.9772,
+    "url": "./music/house-in-the-woods/10.opus"
+   }
+  ]
+ },
+ {
+  "id": "cabin:the-simple-life",
+  "source": "cabin",
+  "title": "The Simple Life",
+  "artists": [
+   "Josh Woodward"
+  ],
+  "year": 2007,
+  "about": "一首有人声的歌，用来看看歌词是怎么走的。",
+  "trackCount": 1,
+  "credit": {
+   "text": "Josh Woodward · CC BY 4.0",
+   "url": "https://www.joshwoodward.com/"
+  },
+  "tracks": [
+   {
+    "id": "cabin:the-simple-life/01",
+    "source": "cabin",
+    "title": "Don't Close Your Eyes",
+    "artists": [
+     "Josh Woodward"
+    ],
+    "album": "The Simple Life",
+    "albumId": "cabin:the-simple-life",
+    "cover": null,
+    "duration": 214.18,
+    "no": 1,
+    "disc": 1,
+    "year": 2007,
+    "gain": -7.1,
+    "albumGain": -7.1,
+    "peak": 1.0965,
+    "url": "./music/the-simple-life/01.opus"
+   }
+  ]
+ }
+]

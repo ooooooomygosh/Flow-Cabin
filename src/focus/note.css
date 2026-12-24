@@ -1,0 +1,4 @@
+/* The line saying what a stretch is for, on the slip at the desk and in the panel. Sizes and colours come from where it stands. */
+.fn { position: relative; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--rule); transition: border-color var(--fast); } .fn:focus-within { border-color: var(--pen-2); }
+.fn input { flex: 1; min-width: 0; font-family: var(--serif); font-weight: 700; text-overflow: ellipsis; } .fn.next input::placeholder { color: var(--pen); font-weight: 700; } .fn input:focus-visible { outline: none; }
+.fn ul { position: absolute; z-index: 5; } .fn li { display: flex; align-items: center; gap: 8px; cursor: pointer; font-family: var(--serif); font-weight: 700; } .fn li .clip { flex: 1; min-width: 0; } .fn li time { flex: none; font-size: 12px; font-weight: 400; font-family: var(--sans, inherit); color: var(--pen-2); } .fn li.past { border-top: 1px solid var(--rule); }
