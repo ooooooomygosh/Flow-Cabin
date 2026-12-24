@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createDocs, goodKey } from '../../electron/store/docs.ts';
 import { bundle, createBackups, readBundle } from '../../electron/store/backups.ts';
+import { renameSoon } from '../../electron/store/files.ts';
 
 const temp = (t: { after(f: () => void): void }) => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'cabin-test-')); t.after(() => fs.rmSync(d, { recursive: true, force: true })); return d; };
 const on = (dir: string, key: string) => JSON.parse(fs.readFileSync(path.join(dir, `${key}.json`), 'utf8')) as unknown;
@@ -24,6 +25,13 @@ test('the last of many quick saves wins, and nothing half-written stays', async 
 test('a synchronous save beats one that is still being written', async (t) => {
   const dir = temp(t), docs = createDocs(dir), slow = docs.save('a', '{"v":1}'); docs.saveSync('a', '{"v":2}'); assert.deepEqual(on(dir, 'a'), { v: 2 }); await slow; assert.deepEqual(on(dir, 'a'), { v: 2 });
   const late = docs.save('b', '{"v":3}'); docs.flushSync(); assert.deepEqual(on(dir, 'b'), { v: 3 }); await late; assert.deepEqual(on(dir, 'b'), { v: 3 }); assert.ok(!fs.readdirSync(dir).some((f) => f.endsWith('.tmp')));
+});
+
+test('a file that a virus scanner holds for a moment still gets its name', async (t) => {
+  const dir = temp(t), from = path.join(dir, 'a.tmp'), to = path.join(dir, 'a'), real = fs.promises.rename, trouble = (code: string) => Object.assign(new Error(code), { code }); let held = 3; fs.writeFileSync(from, 'x');
+  const mock = t.mock.method(fs.promises, 'rename', async (a: string, b: string) => { if (held-- > 0) throw trouble('EPERM'); return real(a, b); });
+  await renameSoon(from, to); assert.equal(fs.readFileSync(to, 'utf8'), 'x'); assert.equal(mock.mock.callCount(), 4);
+  await assert.rejects(renameSoon(from, to), /ENOENT/); assert.equal(mock.mock.callCount(), 5, 'what is not there is not waited for');
 });
 
 test('a damaged file falls back to the copy before it', async (t) => {

@@ -22,7 +22,6 @@ jobs:
         include:
           - { runner: windows-2022, platform: win, arch: x64, executable: release/win-unpacked/心流小屋.exe }
           - { runner: macos-15, platform: mac, arch: arm64, executable: release/mac-arm64/心流小屋.app/Contents/MacOS/心流小屋 }
-          - { runner: macos-15-intel, platform: mac, arch: x64, executable: release/mac/心流小屋.app/Contents/MacOS/心流小屋 }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     steps:
@@ -79,12 +78,11 @@ jobs:
       - name: Run the packaged app
         shell: bash
         run: node build/smoke.ts "${{ matrix.executable }}" --out smoke
-      # Each macOS build writes its own latest-mac.yml; the publish job joins them.
       - name: Check the update files
         shell: bash
         working-directory: release
         run: |
-          if [ "${{ matrix.platform }}" = win ]; then test -f latest.yml && ls ./*-setup.exe.blockmap; else test -f latest-mac.yml && ls ./*.zip.blockmap && mv latest-mac.yml "latest-mac-${{ matrix.arch }}.yml"; fi
+          if [ "${{ matrix.platform }}" = win ]; then test -f latest.yml && ls ./*-setup.exe.blockmap; else test -f latest-mac.yml && ls ./*.zip.blockmap; fi
       - uses: actions/upload-artifact@v4
         with:
           name: client-${{ matrix.platform }}-${{ matrix.arch }}
@@ -117,10 +115,9 @@ jobs:
         shell: bash
         run: |
           version="$(node -p "require('./package.json').version")"
-          node build/release.ts merge release/latest-mac.yml release/latest-mac-arm64.yml release/latest-mac-x64.yml
-          rm release/latest-mac-arm64.yml release/latest-mac-x64.yml
           # Everything an installed copy asks for has to be there under its exact name.
-          for f in latest.yml latest-mac.yml "FlowCabin-$version-mac-arm64.zip" "FlowCabin-$version-mac-x64.zip" "FlowCabin-$version-mac-arm64.dmg" "FlowCabin-$version-mac-x64.dmg" "FlowCabin-$version-x64-setup.exe" "FlowCabin-$version-x64-setup.exe.blockmap" "FlowCabin-$version-x64-portable.exe"; do test -s "release/$f" || { echo "missing $f"; exit 1; }; done
+          for f in latest.yml latest-mac.yml "FlowCabin-$version-mac-arm64.zip" "FlowCabin-$version-mac-arm64.dmg" "FlowCabin-$version-x64-setup.exe" "FlowCabin-$version-x64-setup.exe.blockmap" "FlowCabin-$version-x64-portable.exe"; do test -s "release/$f" || { echo "missing $f"; exit 1; }; done
+          grep -qF "url: FlowCabin-$version-mac-arm64.zip" release/latest-mac.yml && grep -qF "url: FlowCabin-$version-x64-setup.exe" release/latest.yml
           (cd release && sha256sum ./*.exe ./*.dmg ./*.zip > SHA256SUMS.txt)
           node build/release.ts notes "$version" > release-notes.md
           tag="$(node build/release.ts guard)"

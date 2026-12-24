@@ -9,7 +9,7 @@ import { findLyrics } from './lyrics.ts';
 import { inside, match, trace, type Trace } from './moved.ts';
 import { aiffSource, createAlac } from './playable.ts';
 import { hash16, isAudio, type FileMeta } from './tags.ts';
-import { rename, writeBeside } from '../store/files.ts';
+import { rename, renameSoon, writeBeside } from '../store/files.ts';
 import { runScan, skipped, type FolderArt, type ScanEvent, type ScanJob } from './scan.ts';
 
 export type Failed = { type: 'failed'; job: number; message: string };
@@ -82,7 +82,7 @@ export async function createLibrary(o: LibraryOptions) {
     const tmp = `${indexFile}.tmp`; await fs.promises.mkdir(o.dir, { recursive: true });
     try {
       const h = await fs.promises.open(tmp, 'w'); try { await h.writeFile(text); await h.sync(); } finally { await h.close(); }
-      await fs.promises.rename(indexFile, `${indexFile}.bak`).catch(() => { /* the first one */ }); await fs.promises.rename(tmp, indexFile);
+      await renameSoon(indexFile, `${indexFile}.bak`).catch(() => { /* the first one */ }); await renameSoon(tmp, indexFile);
     } catch (e) { await fs.promises.rm(tmp, { force: true }).catch(() => {}); throw e; }
   }
   const save = () => { clearTimeout(saveTimer); saveTimer = undefined; const text = body(); return (saving = saving.then(() => write(text)).catch((e: Error) => o.log?.(`library index: ${e.message}`))); };
@@ -150,7 +150,7 @@ export async function createLibrary(o: LibraryOptions) {
       const file = path.join(artDir, h), raw = `${file}.raw`;
       try {
         const small = o.shrink?.(await fs.promises.readFile(raw)) ?? null;
-        if (small?.length) { await fs.promises.writeFile(`${file}.tmp`, small); await fs.promises.rename(`${file}.tmp`, file); await fs.promises.rm(raw, { force: true }); } else await fs.promises.rename(raw, file);
+        if (small?.length) { await fs.promises.writeFile(`${file}.tmp`, small); await renameSoon(`${file}.tmp`, file); await fs.promises.rm(raw, { force: true }); } else await renameSoon(raw, file);
       } catch (e) { o.log?.(`cover ${h}: ${(e as Error).message}`); }
       await new Promise((r) => setTimeout(r, 60));
     }
@@ -228,7 +228,7 @@ export async function createLibrary(o: LibraryOptions) {
       const data = await whole(); if (!data) return null;
       const turn = copying.then(() => new Promise((r) => setImmediate(r))).then(() => o.shrink!(data, side)); copying = turn.catch(() => null); // one at a time, so the window never waits long
       const small = await turn.catch(() => null), out = small?.length && small.length < data.length ? small : data;
-      const tmp = `${copy}.${crypto.randomBytes(4).toString('hex')}.tmp`; void fs.promises.writeFile(tmp, out).then(() => fs.promises.rename(tmp, copy)).catch(() => {}); // a full disk only costs time
+      const tmp = `${copy}.${crypto.randomBytes(4).toString('hex')}.tmp`; void fs.promises.writeFile(tmp, out).then(() => renameSoon(tmp, copy)).catch(() => {}); // a full disk only costs time
       return out;
     },
     /** Keeps a picture that came from elsewhere (records of version 3). */

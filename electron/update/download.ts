@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import crypto from 'node:crypto';
 import type { Fetch } from './release.ts';
 import { httpError, wrong } from './release.ts';
+import { renameSoon } from '../store/files.ts';
 
 /** What has come so far is kept, and the next try goes on from there. */
 const broken = (): Error => new Error('下载断了，再检查一次更新就能接着下');
@@ -32,7 +33,7 @@ export async function download(o: DownloadOptions): Promise<void> {
     }
   }
   await checked(part, o.sha512);
-  fs.renameSync(part, o.file);
+  await renameSoon(part, o.file);
 }
 const sizeOf = (f: string) => { try { return fs.statSync(f).size; } catch { return 0; } };
 

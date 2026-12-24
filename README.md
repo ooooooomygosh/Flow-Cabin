@@ -42,7 +42,7 @@
 
 ## 安装
 
-在 [Releases](https://github.com/ooooooomygosh/Flow-Cabin/releases) 下载。macOS 选 `mac-arm64`（苹果芯片）或 `mac-x64`（Intel），Windows 选 `setup`。第一次打开时系统会拦一下，因为没有买苹果和微软的开发者签名。macOS 去「系统设置 › 隐私与安全性」点「仍要打开」，Windows 点「更多信息」，再点「仍要运行」。
+在 [Releases](https://github.com/ooooooomygosh/Flow-Cabin/releases) 下载。Mac 选 `mac-arm64`，要苹果芯片；Windows 选 `setup`。第一次打开时系统会拦一下，因为没有买苹果和微软的开发者签名。macOS 去「系统设置 › 隐私与安全性」点「仍要打开」，Windows 点「更多信息」，再点「仍要运行」。
 
 从 3 升级时，收藏的唱片、喜欢的歌、歌单、音乐文件夹、听歌和专注记录会自动搬过来，旧数据原样留着。写过的日记在「记录」里对应的那天；信、便签和待办收在数据文件夹的《旧版写下的文字》里，从「设置 › 数据」打开。
 

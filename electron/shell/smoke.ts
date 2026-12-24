@@ -99,8 +99,15 @@ export async function runSmoke(o: SmokeOptions): Promise<void> {
     await check('the small window', async () => {
       await c.executeJavaScript('cabin.window.mini(true)'); const m = (await until('the small window', () => o.windows.mini()))!;
       await until('its page', () => m.webContents.executeJavaScript(`(document.getElementById('root')?.childElementCount ?? 0) > 0 && cabin.window.isMini`)); await wait(800);
-      await m.webContents.executeJavaScript('cabin.window.place({ x: 200, y: 200 }), cabin.window.through(true), cabin.window.through(false), true'); await until('a pet that is drawn', () => m.webContents.executeJavaScript(`!!document.querySelector('.pets canvas')`)); await wait(700); { const img = await m.webContents.capturePage(undefined, { stayHidden: true }), { width } = img.getSize(), px = img.toBitmap(); let seen = 0; for (let k = 3; k < px.length; k += 4 * 37) if (px[k] > 200) seen++; if (px[3] > 3 || px[(width - 1) * 4 + 3] > 3) throw new Error(`the corners are not clear: ${px[3]}`); if (seen < 40) throw new Error('nothing is drawn'); }
-      return { size: m.getSize(), at: m.getPosition(), top: m.isAlwaysOnTop(), everywhere: m.isVisibleOnAllWorkspaces(), shown: m.isVisible(), shot: await shot(m, 'mini.png') };
+      await m.webContents.executeJavaScript('cabin.window.place({ x: 200, y: 200 }), cabin.window.through(true), cabin.window.through(false), true'); const t = Date.now(), chip = await m.webContents.executeJavaScript(`!!document.createElement('canvas').getContext('webgl2')`);
+      // The animal itself, above the card it sits on: the card alone is no animal. Where the processor has to draw, its pictures take a few seconds to come; where nothing can, there is only the card.
+      const drawn = !chip ? 'nothing can draw here' : await until('a pet that is drawn', async () => {
+        const at = await m.webContents.executeJavaScript(`(() => { const c = document.querySelector('.pets > canvas')?.getBoundingClientRect(), n = document.querySelector('.mini')?.getBoundingClientRect(); return c && n && [c.left + c.width * .3, c.top, c.right - c.width * .3, Math.min(c.bottom, n.top) - 6, innerWidth]; })()`) as number[] | undefined; if (!at) return 0;
+        const img = await m.webContents.capturePage(undefined, { stayHidden: true }), { width, height } = img.getSize(), px = img.toBitmap(), [l, top, r, b] = at.map((v) => Math.round(v * width / at[4])); let seen = 0, all = 0;
+        for (let y = Math.max(0, top); y < Math.min(height, b); y += 3) for (let x = Math.max(0, l); x < Math.min(width, r); x += 3) { all++; if (px[(y * width + x) * 4 + 3] > 200) seen++; }
+        if (px[3] > 3 || px[(width - 1) * 4 + 3] > 3) throw new Error(`the corners are not clear: ${px[3]}`); return all > 0 && seen / all > .2 && Math.round(seen / all * 100);
+      }, 15_000);
+      return { drawn, after: Date.now() - t, size: m.getSize(), at: m.getPosition(), top: m.isAlwaysOnTop(), everywhere: m.isVisibleOnAllWorkspaces(), shown: m.isVisible(), shot: await shot(m, 'mini.png') };
     });
     await check('both windows share a channel', async () => {
       const m = o.windows.mini()!, p = m.webContents.executeJavaScript(`new Promise((ok) => { new BroadcastChannel('smoke').onmessage = (e) => ok(e.data); })`) as Promise<string>;
@@ -136,7 +143,9 @@ export async function runSmoke(o: SmokeOptions): Promise<void> {
     });
     await check('the room is painted', () => painted('the room', w));
     // Where the graphics chip can draw, the living room has to be there. Only a machine without one (some build runners) may show the painting that hangs in its place.
-    await check('it lives where it can', () => c.executeJavaScript(`(() => { const gl = !!document.createElement('canvas').getContext('webgl2'), hangs = !!document.querySelector('.stage .hangs'); return gl !== hangs && (gl ? 'drawn' : 'hangs there'); })()`));
+    await check('it lives where it can', () => c.executeJavaScript(`(async () => {
+      const gl = !!document.createElement('canvas').getContext('webgl2'), hangs = !!document.querySelector('.stage .hangs'); let n = 0; const t = performance.now(); while (performance.now() - t < 1000) { await new Promise(requestAnimationFrame); n++; }
+      return gl !== hangs && (gl ? 'drawn' : 'hangs there') + ', ' + n + ' frames a second'; })()`));
     await check('one press and it plays', async () => { await press('播放'); return until('the music', () => c.executeJavaScript(`!!document.querySelector('.dock [aria-label="暂停"]') && document.querySelector('.dk-tail').textContent.startsWith('0:02') && document.querySelector('.dk-tail').textContent`)); });
     await check('its words are there', () => until('the words', () => text('唱到这一句')));
     await check('the picture of the room', () => shot(w, 'room.png'));

@@ -1,4 +1,4 @@
-// Compiles the helper that counts key presses on a Mac (electron/native/keys.c), for both kinds of processor. Part of `npm run build`.
+// Compiles the helper that counts key presses on a Mac (electron/native/keys.c). Part of `npm run build`.
 // Elsewhere there is nothing to do: on Windows PowerShell compiles keys.cs when it is needed. electron-builder signs it with the app.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -14,7 +14,7 @@ if (process.platform === 'darwin' && time(to) <= time(from)) {
   else {
     fs.mkdirSync(path.dirname(to), { recursive: true });
     // Beside it first and then in its place: a cabin that runs from this folder may be using the old one.
-    execFileSync('/usr/bin/clang', ['-Os', '-Wall', '-Wextra', '-Werror', '-arch', 'arm64', '-arch', 'x86_64', '-mmacosx-version-min=13.0', '-framework', 'ApplicationServices', '-o', `${to}.new`, from], { stdio: 'inherit' });
+    execFileSync('/usr/bin/clang', ['-Os', '-Wall', '-Wextra', '-Werror', '-arch', 'arm64', '-mmacosx-version-min=13.0', '-framework', 'ApplicationServices', '-o', `${to}.new`, from], { stdio: 'inherit' });
     fs.renameSync(`${to}.new`, to);
   }
 }

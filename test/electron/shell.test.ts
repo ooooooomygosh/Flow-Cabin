@@ -8,7 +8,7 @@ import { UNDER, shapeOf } from '../../src/mini/shape.ts';
 import { createLog } from '../../electron/shell/log.ts';
 import { backupTrouble, createSayer, diskTrouble } from '../../electron/shell/say.ts';
 import { createState } from '../../electron/shell/state.ts';
-import { guard, mergeInfo, notesFor, parseInfo, writeInfo } from '../../build/release.ts';
+import { guard, notesFor } from '../../build/release.ts';
 
 const main = { x: 0, y: 25, width: 1512, height: 919 }, side = { x: 1512, y: 0, width: 2560, height: 1440 }, L = { width: 1360, height: 850, minWidth: 1000, minHeight: 660 };
 test('a window opens where it was, if that place still exists', () => {
@@ -31,13 +31,8 @@ test('the shell speaks when the room is up, one sentence after the other', async
   const e = (code: string) => Object.assign(new Error('x'), { code }); assert.match(backupTrouble(e('ENOSPC')), /磁盘满了/); assert.match(backupTrouble(e('EACCES')), /写不进去/); assert.ok(diskTrouble(e('EROFS')) && !diskTrouble(e('ENOENT')) && !diskTrouble(null));
 });
 
-const info = (arch: string, v = '4.0.0') => `version: ${v}\nfiles:\n  - url: FlowCabin-${v}-mac-${arch}.zip\n    sha512: ${arch}==\n    size: 5\n  - url: FlowCabin-${v}-mac-${arch}.dmg\n    sha512: d==\n    size: 6\npath: FlowCabin-${v}-mac-${arch}.zip\nsha512: ${arch}==\nreleaseDate: '2026-12-23T0${arch.length}:00:00.000Z'\n`;
-test('two update files become one', () => {
-  const m = mergeInfo([parseInfo(info('arm64')), parseInfo(info('x64'))]); assert.deepEqual([m.files.length, m.path, m.releaseDate], [4, 'FlowCabin-4.0.0-mac-x64.zip', '2026-12-23T05:00:00.000Z']); assert.deepEqual(parseInfo(writeInfo(m)), m);
-  assert.throws(() => mergeInfo([parseInfo(info('arm64')), parseInfo(info('x64', '4.0.1'))]), /differ/); assert.throws(() => mergeInfo([parseInfo(info('arm64')), parseInfo(info('arm64'))]), /x64/); assert.throws(() => parseInfo('a: b\n  what'), /unexpected/);
-});
 test('the release page shows one version', () => {
-  const md = '# x\n\n## 4.0.1\n\n新的\n\n## 4.0.0\n\n旧的\n'; assert.match(notesFor(md, '4.0.1'), /arm64\.dmg[\s\S]*新的\n$/); assert.doesNotMatch(notesFor(md, '4.0.1'), /旧的/); assert.throws(() => notesFor(md, '4.0.2'));
+  const md = '# x\n\n## 4.0.1\n\n新的\n\n## 4.0.0\n\n旧的\n'; assert.match(notesFor(md, '4.0.1'), /arm64\.dmg[\s\S]*新的\n$/); assert.doesNotMatch(notesFor(md, '4.0.1'), /旧的|Intel/); assert.throws(() => notesFor(md, '4.0.2'));
   const { version } = JSON.parse(fs.readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { version: string }; assert.ok(notesFor(fs.readFileSync(new URL('../../build/RELEASE-NOTES.md', import.meta.url), 'utf8'), version).length > 200, 'this version has notes');
 });
 test('only the tested commit is published', async () => {

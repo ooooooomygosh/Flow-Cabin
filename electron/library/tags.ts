@@ -33,9 +33,12 @@ export const trackHash = (file: string): string => hash16(`track:${file}`);
 
 type Parser = (file: string, o?: IOptions) => Promise<IAudioMetadata>;
 let parser: Parser | undefined;
+/** What music-metadata looks for at the end of every file has 32 bytes. It stumbles over a shorter file and never closes it, and Windows then lets nobody rename or move the folder that file lies in. */
+const LEAST = 32;
 /** music-metadata is only loaded when there is something to read. */
 export async function parseFile(file: string, o?: IOptions): Promise<IAudioMetadata> {
   if (!parser) { const m = await import('music-metadata') as unknown as { parseFile?: Parser; default?: { parseFile: Parser } }; parser = m.parseFile ?? m.default!.parseFile; }
+  if ((await fs.promises.stat(file)).size < LEAST) throw new Error('too short to be a song');
   return parser(file, o);
 }
 

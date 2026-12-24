@@ -9,7 +9,7 @@ import { createLibrary, inlineRunner, type LibraryOptions } from '../../electron
 import { discFolder, fromFileName, fromFolderName, repair, splitArtists } from '../../electron/library/names.ts';
 import { albumHash, group, VARIOUS } from '../../electron/library/group.ts';
 import { decodeText, formatOf } from '../../electron/library/lyrics.ts';
-import { sylt, trackHash, type FileMeta } from '../../electron/library/tags.ts';
+import { readSylt, readTags, sylt, trackHash, type FileMeta } from '../../electron/library/tags.ts';
 import { aiffSource } from '../../electron/library/playable.ts';
 import { aiff, flac, latin, mp3, png, wide, write } from './files.ts';
 
@@ -110,6 +110,12 @@ test('a folder becomes a library, and only what changed is read again', async (t
 
   fs.renameSync(music, `${music}-away`); b.lib.scan(); await b.done(2); assert.equal(b.last().tracks.length, 4, 'an unplugged drive does not empty the shelf'); fs.renameSync(`${music}-away`, music);
   await b.lib.add([path.join(music, '合辑')]); await b.done(3); assert.deepEqual(b.last().folders, [music], 'a folder inside a known one adds nothing'); b.lib.remove(music); assert.deepEqual([b.last().tracks.length, b.last().folders.length], [0, 0]);
+});
+test('every file is closed again, also one that is no song at all', async (t) => {
+  const dir = temp(t), music = path.join(dir, 'music'), open = () => (process.platform === 'win32' ? 0 : fs.readdirSync('/dev/fd').length); write(music, { 'a.flac': flac({ TITLE: 'A' }), 'x.mp3': 'x', 'y.wav': 'not audio', 'z.m4a': 'z'.repeat(31), 'w.ogg': 'w'.repeat(32), 'v.flac': 'v'.repeat(5000) });
+  for (const n of fs.readdirSync(music)) { const f = path.join(music, n); await readTags(f, fs.statSync(f)); await readSylt(f); } // what the library loads once is loaded now
+  const before = open(); for (const n of fs.readdirSync(music)) { const f = path.join(music, n); assert.ok((await readTags(f, fs.statSync(f))).meta.title); await readSylt(f); } assert.equal(open(), before);
+  fs.renameSync(music, `${music}-2`); // on Windows a single open file would forbid it
 });
 test('single songs can be dropped, vanish when deleted, and folders are watched', async (t) => {
   const dir = temp(t), song = path.join(dir, 'm', 'a.flac'); write(dir, { 'm/a.flac': flac({ TITLE: 'A' }), 'm/b.flac': flac({ TITLE: 'B' }), 'w/c.flac': flac({ TITLE: 'C' }) });

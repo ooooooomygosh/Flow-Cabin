@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { renameSoon } from '../store/files.ts';
 
 // QQ 音乐, avatars, 网易云, Apple, Cover Art Archive, Discogs.
 const HOSTS = [
@@ -89,7 +90,7 @@ export function createImageCache(o: { dir: string; fetch: Fetch; limit?: number;
     const data = Buffer.from(await res.arrayBuffer());
     if (data.length > MAX_FILE || !imageType(data)) throw new Error('not a picture');
     const file = path.join(o.dir, name), tmp = `${file}.${crypto.randomBytes(4).toString('hex')}.tmp`;
-    await fs.promises.writeFile(tmp, data).then(() => fs.promises.rename(tmp, file)).then(() => {
+    await fs.promises.writeFile(tmp, data).then(() => renameSoon(tmp, file)).then(() => {
       total += data.length - (known!.get(name)?.size ?? 0); known!.set(name, { size: data.length, used: now() });
       return trim();
     }).catch(() => { /* A full disk still shows the picture. */ });

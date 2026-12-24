@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { imageSize, imageType } from '../shell/images.ts';
+import { renameSoon } from '../store/files.ts';
 import { isAudio, readTags, type FileMeta } from './tags.ts';
 
 export interface FolderArt { hash: string; src: string; mtime: number; size: number }
@@ -113,6 +114,6 @@ async function storeArt(dir: string, hash: string, data: Uint8Array): Promise<bo
   const s = imageSize(data), large = (s !== null && Math.max(s.width, s.height) > ART_SIZE) || data.length > 1.5e6;
   if (large && await there(`${file}.raw`)) return true;
   const tmp = `${file}.${process.pid}.tmp`;
-  await fs.promises.writeFile(tmp, data); await fs.promises.rename(tmp, large ? `${file}.raw` : file);
+  await fs.promises.writeFile(tmp, data); await renameSoon(tmp, large ? `${file}.raw` : file);
   return large;
 }
