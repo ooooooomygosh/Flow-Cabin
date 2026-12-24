@@ -37,8 +37,8 @@ export function PlayerWindow() {
   const menu = (e: React.MouseEvent) => { e.preventDefault(); if (h < 300 || !more) return; openMenu(e, menuOf(!!t, !!t?.hearted, f.pinned)); };
   /** The hand takes the window by whatever does nothing itself. */
   const drag = (e: PointerEvent) => {
-    if (e.button || (e.target as Element).closest(LIVE)) return; if (looks) { setLooks(false); return; } const el = e.currentTarget as HTMLElement, x = e.screenX - window.screenX, y = e.screenY - window.screenY, id = e.pointerId; let raf = 0, to = { x: 0, y: 0 }, moved = false;
-    const move = (m: globalThis.PointerEvent) => { if (m.pointerId !== id) return; to = { x: m.screenX - x, y: m.screenY - y }; if (!moved && Math.hypot(m.screenX - e.screenX, m.screenY - e.screenY) < 3) return; if (!moved) { moved = true; el.setPointerCapture(id); } raf ||= requestAnimationFrame(() => { raf = 0; bridge.window.place(to); }); };
+    if (e.button || (e.target as Element).closest(LIVE)) return; if (looks) { setLooks(false); return; } const el = e.currentTarget as HTMLElement, id = e.pointerId; let raf = 0, to = { dx: 0, dy: 0 }, moved = false;
+    const sx = e.screenX, sy = e.screenY, move = (m: globalThis.PointerEvent) => { if (m.pointerId !== id) return; to = { dx: m.screenX - sx, dy: m.screenY - sy }; if (!moved && Math.hypot(to.dx, to.dy) < 3) return; if (!moved) { moved = true; el.setPointerCapture(id); bridge.window.place({ grab: true }); } raf ||= requestAnimationFrame(() => { raf = 0; bridge.window.place(to); }); };
     const up = () => { cancelAnimationFrame(raf); if (moved) bridge.window.place(to); el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); }; el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
   };
   const silent = link.use((l) => l.sheet?.trackId === l.s?.track?.id && (l.sheet?.status === 'none' || l.sheet?.status === 'instrumental')), large = form === 'tall' && f.sheet === 'words' && silent;

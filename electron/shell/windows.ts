@@ -27,7 +27,7 @@ export interface WindowOptions {
 
 export function createWindows(o: WindowOptions) {
   let main: BrowserWindow | null = null, mini: BrowserWindow | null = null, locked = false, wantMini = false, drawn = false, miniDrawn = false; const tells = new Set<() => void>();
-  const floats: Record<Small, { w: BrowserWindow | null; want: boolean; drawn: boolean }> = { player: { w: null, want: false, drawn: false }, words: { w: null, want: false, drawn: false } };
+  const floats: Record<Small, { w: BrowserWindow | null; want: boolean; drawn: boolean; /** Where it lay when a hand took it. */ from?: Rect }> = { player: { w: null, want: false, drawn: false }, words: { w: null, want: false, drawn: false } };
   const float = (k: Small): BrowserWindow | null => { const { w } = floats[k]; return w && !w.isDestroyed() ? w : null; };
   const areas = (): Rect[] => { const first = screen.getPrimaryDisplay(); return [first, ...screen.getAllDisplays().filter((d) => d.id !== first.id)].map((d) => d.workArea); };
 
@@ -126,8 +126,10 @@ export function createWindows(o: WindowOptions) {
     o.floatChanged();
   }
   /** Moves it, gives it another size, or both. What does not fit under it goes up: a player at the lower edge that is drawn out grows upwards. */
-  function placeFloat(k: Small, p: { x?: unknown; y?: unknown; width?: unknown; height?: unknown; slow?: unknown }): void {
-    const w = float(k); if (!w || !p || typeof p !== 'object') return; const b = w.getBounds(), { limits, hang } = FLOAT[k], sized = num(p.width) || num(p.height);
+  function placeFloat(k: Small, p: { x?: unknown; y?: unknown; width?: unknown; height?: unknown; slow?: unknown; grab?: unknown; dx?: unknown; dy?: unknown }): void {
+    const w = float(k); if (!w || !p || typeof p !== 'object') return; let b = w.getBounds(); const { limits, hang } = FLOAT[k], sized = num(p.width) || num(p.height);
+    if (p.grab === true) { floats[k].from = b; return; }
+    if (num(p.dx) && num(p.dy)) { b = floats[k].from ?? b; p = { x: b.x + p.dx, y: b.y + p.dy }; }
     if (!sized) { if (!num(p.x) || !num(p.y)) return; const { bounds: a, workArea: r } = screen.getDisplayNearestPoint({ x: Math.round(p.x + b.width / 2), y: Math.round(p.y + b.height / 2) }); // in the hand it goes where the hand goes, only never quite off the screen
       w.setBounds({ x: Math.round(Math.min(r.x + r.width - 80, Math.max(r.x - b.width + 80, p.x))), y: Math.round(Math.min(a.y + a.height - 60, Math.max(r.y - b.height * hang.top, p.y))), width: b.width, height: b.height }); return; }
     const next = fit({ x: num(p.x) ? p.x : b.x, y: num(p.y) ? p.y : b.y, width: num(p.width) ? p.width : b.width, height: num(p.height) ? p.height : b.height }, areas(), limits, undefined, hang);

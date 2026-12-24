@@ -206,7 +206,8 @@ export interface Bridge {
     /** The player only: whether it stays on top of all other windows. */
     pin(on: boolean): void;
     /** The small windows only: moves one, or gives it another size: the animals around the middle of their lower edge, the others from the upper left corner. Screen pixels. `slow`: it may take a moment to get there. */
-    place(p: { x?: number; y?: number; width?: number; height?: number; slow?: boolean }): void;
+    /** `grab`: a hand takes the window; from then on `dx` and `dy` say how far it has gone. Only the shell knows for sure where a window lies: on Windows a page counts an edge that nobody sees. */
+    place(p: { x?: number; y?: number; width?: number; height?: number; slow?: boolean; grab?: boolean; dx?: number; dy?: number }): void;
     /** The animals and the words only: whether presses go through to what lies below. */
     through(on: boolean): void;
     /** The animals and the words only: the pointer in window pixels, wherever on the screen it is. */
