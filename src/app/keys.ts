@@ -49,8 +49,8 @@ export function useCommands(): void {
 }
 
 /** What holds the controls: something is open, being written or pulled, or a hand rests on it. */
-const HOLDS = '.menu,.dialog,.outside,.sl.drag,.dock:hover,.card:not(.desk-slip.runs):hover,.pins :is(input,textarea):focus,.pins :focus-visible,[data-hold]:hover';
-/** After four still seconds in a scene view the controls leave. While something runs a hand resting on the slip or on the names does not hold them: whoever has just gone to another place wants to see that place. */
+const HOLDS = '.menu,.dialog,.outside,.sl.drag,.dock:hover,.card:hover,.desk-slip:not(.runs):hover,.pins :is(input,textarea):focus,.pins :focus-visible,[data-hold]:hover';
+/** After four still seconds in a scene view the controls leave. While something runs a hand resting on its row or on the names does not hold them: whoever has just gone to another place wants to see that place. */
 export function useIdle(): void {
   useEffect(() => {
     const clock = createIdle({ first: isFirstStart(), busy: () => !!document.querySelector(focus.get().mode === 'idle' ? `${HOLDS},.strip:hover` : HOLDS), set: (idle) => nav.set({ idle }) });

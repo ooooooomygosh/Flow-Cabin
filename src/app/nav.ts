@@ -52,5 +52,5 @@ export function initNav(): void {
   persist(been, 'been', (s) => s, reviveBeen);
   nav.subscribe((s, p) => { if (s.view !== p.view && isScene(s.view) && !s.arriving) been.set({ last: s.view, ...(isPlace(s.view) && { place: s.view }) }); });
   if (!isFirstStart()) nav.set({ view: been.get().place });
-  sayer.on.push(() => document.hasFocus()); // the slip and the tag say themselves that time is up
+  sayer.on.push(() => document.hasFocus()); // the row over the song and the time at the top say themselves that time is up
 }

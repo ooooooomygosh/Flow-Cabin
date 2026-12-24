@@ -15,16 +15,17 @@ import { toast } from '../lib/bus.ts';
 import { Dock } from './dock/Dock.tsx';
 import { dock } from './dock/body.ts';
 import { useCommands, useIdle } from './keys.ts';
+import { useStays } from '../focus/told.ts';
 import { back, isPlace, isScene, nav, seen, sideNow } from './nav.ts';
 import { Safe } from './Safe.tsx';
 import { Strip } from './Strip.tsx';
 import './app.css';
 
 export function App() {
-  const s = nav.use(), scene = isScene(s.view), [full, setFull] = useState(false), quiet = scene && (s.idle || !!s.arriving) && !s.panel;
+  const s = nav.use(), scene = isScene(s.view), stays = useStays() && isPlace(s.view) && !s.arriving, [full, setFull] = useState(false), quiet = scene && (s.idle || !!s.arriving) && !s.panel;
   useCommands(); useIdle();
   useEffect(() => bridge.library.onChange((local) => library.set({ local })), []);
-  useEffect(() => bridge.window.onFullscreen(setFull), []); useEffect(() => dock.quiet(quiet), [quiet]);
+  useEffect(() => bridge.window.onFullscreen(setFull), []); useEffect(() => dock.quiet(quiet, stays), [quiet, stays]);
   return (
     <div className={cx('app', bridge.platform, full && 'full', quiet && 'quiet', s.arriving && 'arriving', sideNow(s) > 0 && 'beside', s.view === 'settings' && 'wide')}>
       <Safe at={s.view}><SceneView hidden={!seen(s.view)} /></Safe>

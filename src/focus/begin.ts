@@ -1,5 +1,5 @@
-// 开始. One press begins the stretch, and with it everything that makes it one: the needle goes down and the song comes up, the sound of the place under it, the picture comes a hand's
-// breadth nearer (src/scene/SceneView.tsx, as long as somebody works) and the controls leave. Whoever starts it, the slip, the sheet or the cat on the desktop: it is the same beginning.
+// 开始. One press begins the stretch, and with it everything that makes it one: the needle goes down and the song comes up, the sound of the place under it,
+// and the controls leave. Whoever starts it, the row over the song, the sheet or the cat on the desktop: it is the same beginning.
 import { effect } from '../ambience/index.ts';
 import { calm } from '../app/idle.ts';
 import { isPlace, nav } from '../app/nav.ts';

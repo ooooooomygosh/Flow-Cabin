@@ -7,7 +7,7 @@ const PLACES: Record<string, Box> = {
   rest: [640, 800, 1176, 926], // the blanket, below the cat
   train: [186, 742, 652, 922], // the panelling under the little table
   roof: [816, 790, 1196, 926], // the blanket
-  house: [908, 800, 1432, 934], // the low wall right of the steps, beside the slip
+  house: [908, 800, 1432, 934], // the low wall right of the steps, beside the glass
 };
 const FOOT: Box = [236, 800, 1436, 912], EDGE = 24, SMALL = 250;
 export interface Foot { x: number; /** Foot of the last row. */ y: number; w: number; size: number }

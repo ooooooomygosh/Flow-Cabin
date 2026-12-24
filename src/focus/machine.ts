@@ -203,7 +203,7 @@ export function doneWords(note: string, sec: number): string {
   const all = [...note.trim()], long = all.length > 16; return all.length ? `「${long ? `${all.slice(0, 15).join('')}…` : all.join('')}」做了 ${minutes(sec / 60)}` : `${minutes(sec / 60)}到了`;
 }
 
-/** The same on the slip, where it stands above what can be done next. */
+/** The same in the row over the song. */
 export function slipWords(note: string, sec: number): string {
   const all = [...note.trim()], t = minutes(sec / 60); return !all.length ? `做了 ${t}` : `${all.length > 18 ? `${all.slice(0, 17).join('')}…` : all.join('')}，${t}`;
 }

@@ -26,9 +26,9 @@ function useName(): LyricLine | null {
   return name;
 }
 
-/** Does a piece of paper of the room lie where the words would be? */
+/** Does a piece of paper of the room lie where the words would be, or the glass with the row over the song, down to its foot? */
 function covered(w: DOMRect): boolean {
-  const quiet = nav.get().idle; for (const e of document.querySelectorAll<HTMLElement>('.pins .card')) { if (quiet && e.classList.contains('leaves')) continue; const r = e.getBoundingClientRect(); if (r.width && r.left < w.right && r.right > w.left && r.top < w.bottom && r.bottom > w.top) return true; } return false;
+  const quiet = nav.get().idle; for (const e of document.querySelectorAll<HTMLElement>('.pins .card, .desk-slip')) { if (quiet && e.classList.contains('leaves')) continue; const r = e.getBoundingClientRect(); if (r.width && r.left < w.right && r.right > w.left && r.top < w.bottom && (r.bottom > w.top || e.matches('.desk-slip'))) return true; } return false;
 }
 
 export function Subtitle() {

@@ -3,7 +3,7 @@
 Ten painted rooms under four words (`src/app/places.ts`): six *places* where one sits down to do something, two for music, one for the sheet of the day, one for what has been. The painting *is* the interface.
 A folder `src/rooms/<id>/` holds everything a room adds to its painting. `src/rooms/desk/` is the finished example: read it first, it sets the level of finish.
 
-The six places do the same thing. The slip above the player belongs to none of them (`src/focus/Slip.tsx`, mounted by the app); a place only shows how the time goes, in the painting: `share()` from `src/focus/share.ts` is 0…1 while
+The six places do the same thing. The row over the song, on the glass of the player, belongs to none of them (`src/focus/Slip.tsx`, mounted by the app); a place only shows how the time goes, in the painting: `share()` from `src/focus/share.ts` is 0…1 while
 somebody works, runs back in the break and is `null` when nothing runs. Then the place simply looks alive. No place has a timer or a button of its own; only the hearth has its mantelpiece, whose things are sounds that one turns on and off.
 
 ## What there is
@@ -54,8 +54,8 @@ somebody works, runs back in the break and is `null` when nothing runs. Then the
 - `shape.ts` says where everything lies (pure, tested), `body.ts` moves it with springs and writes to the DOM without React, `glass.ts` and `glsl.ts` draw it into the canvas of the scene. On pages there is no canvas:
   `Lens.tsx` does the same with a `backdrop-filter`. `snow.ts` is the snow on its upper edge, which breaks when it opens.
 - **What the hand is going for stays where it is.** The glass opens upwards and nowhere else: sleeve, words and play lie where they lay, 「上一首」 has its room between words and play already, the heart comes after 「下一首」. So an open player always shows the same keys, whichever side the hand comes from.
-  Only in the listening room, where the song stands on the wall and little more than play lies here, does it also grow to both sides, evenly. While the music is going to stop, a moon with the minutes stands beside the time, and open it is a button to where that is set (`useMoon`). Where one sits down to work it lies under the slip (`src/focus/place.ts`), and both have the same two edges,
-  also while a panel pushes the picture aside: then the slip stays with the glass until the hand has left (`tie`). In the train it ends before the cat on the seat (`until`).
+  Only in the listening room, where the song stands on the wall and little more than play lies here, does it also grow to both sides, evenly. While the music is going to stop, a moon with the minutes stands beside the time, and open it is a button to where that is set (`useMoon`). Where one sits down to work it is a storey higher (`LOFT`): there stands the row that says what this stretch is for, and the glass is as long as that needs (`src/focus/place.ts`).
+  `Slip.tsx` tells `dock.row` where its element lies, and from then on `body.ts` carries it: up when the player opens, along with a panel, and in and out with the glass. It does not leave while that row has something to say (`useStays`). In the train it ends before the cat on the seat (`until`).
   A panel that is opened from the glass leaves it where it is while the hand is on it (`stays`), so a second click closes it, wherever the window has room for both; in the listening room it also stays without the name while the panel pushes the wall aside.
 - A name that is cut off stands whole in the row of the times while the hand is on it (`dock.say`). What `body.ts` has written is remembered with the element (`write.ts`), never with its name: rooms take buttons away and bring new ones.
 - **What belongs to the picture goes to the stage.** The glass is the last thing drawn into the canvas, so whatever is painted has to be in there before it: a picture for one place goes in with `stage.put` (a spot in `scene.json`, or one that is

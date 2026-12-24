@@ -10,6 +10,7 @@ import { mapNow, onMap, pane, theStage, type Map2 } from '../../scene/look.ts';
 import { besideSleeve } from '../../rooms/listen/place.ts';
 import { useMoon } from '../../rooms/listen/sleep.ts';
 import { clockSeen, slipAt } from '../../focus/place.ts';
+import { useStays } from '../../focus/told.ts';
 import { mmss, names } from '../../lib/format.ts';
 import { recordId } from '../../shared/loose.ts';
 import type { Track } from '../../shared/types.ts';
@@ -29,7 +30,7 @@ function Key({ icon, label, says = label, on, size = 19, half, run, children }: 
 
 export function Dock() {
   const t = useCurrent(), s = player.use((p) => ({ playing: p.playing, loading: p.loading, error: p.error, index: p.index })), view = nav.use((n) => n.view), beside = nav.use(sideNow), queue = nav.use((n) => n.panel === 'queue'), idle = nav.use((n) => n.idle), drawn = pane.use((p) => p.drawn);
-  const hearted = useHearted(t?.id), held_ = useRef<{ cx: number; w: number; slip?: Slip; until?: number; view?: View; wall?: boolean }>({ cx: 0, w: 0 }), lie = useCallback((s: Slip) => (dock.open && held_.current.w === innerWidth ? stays(held_.current.slip, s, innerWidth - sideNow()) : s), []), room = useRoom(view, lie), scene = isScene(view), plain = !seen(view) || !drawn, quiet = scene && idle && !beside, [near, setNear] = useState(false), [keyed, setKeyed] = useState(false), [w, setW] = useState(innerWidth), loud = useLoud(), moon = useMoon(), held = useRef(false);
+  const hearted = useHearted(t?.id), held_ = useRef<{ cx: number; w: number; slip?: Slip; until?: number; view?: View; wall?: boolean }>({ cx: 0, w: 0 }), lie = useCallback((s: Slip) => (dock.open && held_.current.w === innerWidth ? stays(held_.current.slip, s, innerWidth - sideNow()) : s), []), room = useRoom(view, lie), scene = isScene(view), plain = !seen(view) || !drawn, rows = isPlace(view), tells = useStays() && rows, quiet = scene && idle && !beside && !tells, [near, setNear] = useState(false), [keyed, setKeyed] = useState(false), [w, setW] = useState(innerWidth), loud = useLoud(), moon = useMoon(), held = useRef(false);
   const [text, setText] = useState(80), [tail, setTail] = useState(28); // as wide as it is written
   const open = (near || keyed) && !quiet, shut = useRef<ReturnType<typeof setTimeout>>(undefined), hand = useRef(0), words = useRef<HTMLDivElement>(null);
   const from = held_.current, wall = (open && view === 'listen' && from.view === view && from.w === w ? from.wall! /* the queue pushes the wall aside: what was on it does not come into the glass under the hand */ : room.wall) && !!t && !s.error, slip = room.slip && open && from.w === w ? stays(from.slip, room.slip, w - beside) : room.slip, need: Need = { w, beside, open, wall, bare: !t, text, stay: open && from.slip?.w === slip?.w ? from.cx + (slip ? slip.x - from.slip!.x : 0) : undefined, tail, moon: moon != null, slip, until: open && from.w === w ? from.until : room.until }, form = formOf(need), top = FOOT + form.h; if (!open) held_.current = { cx: form.cx, w, slip, until: room.until, view, wall: room.wall };
@@ -43,8 +44,8 @@ export function Dock() {
   // Another song goes through the glass as a wave, in the direction one has turned. And if it starts or stops without the hand, it answers all the same.
   const was = useRef({ id: t?.id, n: s.index, plays: s.playing }), way = t?.id === was.current.id ? 1 : s.index >= was.current.n ? 1 : -1; useEffect(() => { const { id, n, plays } = was.current; was.current = { id: t?.id, n: s.index, plays: s.playing }; if (id !== t?.id) { if (id) dock.wave(s.index >= n ? 1 : -1); } else if (plays !== s.playing && dock.since > 700 && !document.hidden) dock.ring(s.playing ? 1 : .6); }, [t?.id, s.index, s.playing]);
 
-  /** The hand is on the glass, or something that belongs to it is still open. */
-  const rests = useRef(false), busy = () => held.current || rests.current || !!document.querySelector('.menu, .dock .sl.drag');
+  /** The hand is on the glass, or something that belongs to it is still open. Gone from there to the row over the song it finds that standing still, also if it leaves it for a moment. */
+  const rests = useRef(false), rowed = useRef(0), busy = () => { if (document.querySelector('.desk-slip:hover')) rowed.current = performance.now(); return performance.now() - rowed.current < 700 || held.current || rests.current || !!document.querySelector('.menu, .dock .sl.drag'); };
   const come = (e: PointerEvent) => { clearTimeout(shut.current); hand.current = e.clientX; setNear(true); }, leave = () => { clearTimeout(shut.current); shut.current = setTimeout(function wait() { if (busy()) shut.current = setTimeout(wait, 300); else setNear(false); }, 380); };
   const inner = useRef<HTMLDivElement>(null); useEffect(() => { const el = inner.current!; el.addEventListener('pointerleave', leave); return () => { el.removeEventListener('pointerleave', leave); clearTimeout(shut.current); }; }, []); // eslint-disable-line -- asked of the page itself: React does not hear of it when a slip goes away under the hand, and the glass would stay open
   /** Where it is pressed it gives; let go, a ring runs through it from there. The line has an answer of its own. */
@@ -66,7 +67,7 @@ export function Dock() {
       onFocus={(e: FocusEvent) => { if ((e.target as Element).matches(':focus-visible')) setKeyed(true); }} onBlur={(e: FocusEvent) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setKeyed(false); }}>
       {plain && <Lens />}
       <div className="dk-in" ref={inner} onPointerEnter={come} onPointerDown={press} onPointerMove={(e) => dock.hand(e.clientX, e.clientY)} onWheel={turn} onContextMenu={menu}>
-        <div className="dk-hit" style={{ left: -form.l - 10, width: form.l + form.r + 20, height: top + 8 }} />
+        <div className="dk-hit" style={{ left: -form.l - 10, width: form.l + form.r + 20, height: top + (rows ? 0 : 8) }} /> {/* over it stands a row of its own, which the glass does not take away from under a hand */}
         {!wall && <div className="dk-song" ref={hold('song')}>
           {t ? <button type="button" id="dk-sleeve" className="dk-sleeve" aria-label={view === 'listen' && t.album ? `打开《${t.album}》` : '去唱机'} onClick={() => (view === 'listen' && t.albumId ? go('album', { id: t.albumId }) : go('listen'))}><i className="disc" /><Swap id={recordId(t) ?? t.cover ?? t.id}><Cover src={t.cover} title={t.album ?? t.title} size={36} /></Swap></button>
             : <button type="button" className="dk-sleeve none" aria-label="去唱片架" onClick={() => go('shop')} />}
@@ -91,8 +92,8 @@ export function Dock() {
   );
 }
 
-/** What the room asks of the glass. In the listening room the song stands on the wall already, unless its small words find no room beside the sleeve; where one sits down to work a slip of paper lies over it, and the two keep to the same edges;
- *  on the seat in the train the cat sleeps, from this pixel of the painting on. Beside the settings no slip lies on the desk, but the clock still stands there: as long as it can be seen the glass keeps to the place right of it. */
+/** What the room asks of the glass. In the listening room the song stands on the wall already, unless its small words find no room beside the sleeve; where one sits down to work a row of its own stands over the song, and the glass is as long as that needs;
+ *  on the seat in the train the cat sleeps, from this pixel of the painting on. Beside the settings there is no such row, but the clock still stands there: as long as it can be seen the glass keeps to the place right of it. */
 const CAT = 1313;
 function useRoom(view: View, lie: (s: Slip) => Slip): { wall: boolean; slip?: Slip; until?: number } {
   const [is, set] = useState({ told: true, x: 0, w: 500, cat: 0 }), aside = view === 'settings' && roomOf(view) === 'desk', desk = aside || isPlace(view); useLayoutEffect(() => {

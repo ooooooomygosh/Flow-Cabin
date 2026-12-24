@@ -1,6 +1,6 @@
 // The one place that knows where the glass is at this moment. Springs move it, the shader draws it (glass.ts), and what stands on it is carried along by hand:
 // one step for every picture of the stage, without React. On pages, where the stage rests, it steps by itself while something moves.
-import { BEAD, FOOT, LAST, LINE, OPEN, PAD, REST, ROW, Spring, THREAD, TILL, TIMES, WORDS, formOf, type Form, type Need } from './shape.ts';
+import { BEAD, LOFT, FOOT, LAST, LINE, OPEN, PAD, REST, ROW, Spring, THREAD, TILL, TIMES, WORDS, formOf, type Form, type Need } from './shape.ts';
 import { crack, slide, type Grain, type Lump } from './snow.ts';
 import { set } from './write.ts';
 import { onMap, wake } from '../../scene/look.ts';
@@ -17,13 +17,12 @@ let form: Form = formOf(need), high = 900, painted = false, there = false, away 
 const cx = new Spring(form.cx, 70, 1), l = new Spring(form.l, 250, .84), r = new Spring(form.r, 250, .84), h = new Spring(form.h, 300, .84), show = new Spring(0, 120, 1), open = new Spring(0, 230, 1), text = new Spring(form.text, 250, 1);
 const hx = new Spring(0, 520, .82), hy = new Spring(ROW, 520, .82), hw = new Spring(17, 420, .8), ho = new Spring(0, 300, 1), push = new Spring(0, 700, .5), bead = new Spring(1, 620, .5);
 const tx = new Spring(0, 300, .82), tw = new Spring(26, 300, .8), to = new Spring(0, 160, 1), shade = new Spring(1, 90, 1), told_ = new Spring(0, 420, 1);
-/** How far the slip on the desk stands from where the picture has it. */ const aside = new Spring(0, 70, 1);
-/** How high it stands still, after the glass that has lifted it has gone down again. */ const rests = new Spring(0, 90, 1);
-const all = [cx, l, r, h, show, open, text, hx, hy, hw, ho, push, bead, tx, tw, to, shade, told_, aside, rests]; let under: HTMLElement | null = null, wide = 17;
+/** How high the row over the song is by now. */ const loft = new Spring(0, 300, .9);
+const all = [cx, l, r, h, show, open, text, hx, hy, hw, ho, push, bead, tx, tw, to, shade, told_, loft]; let under: HTMLElement | null = null, wide = 17;
 const middle = (el: HTMLElement): [number, number] => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, high - r.top - Math.min(r.height / 2, 22)]; };
 /** What the glass pass reads. */
 export const glass = {
-  cx: 720, l: 160, r: 160, h: REST, a: [0, 0] as [number, number], up: 1, open: 0, hover: [0, 0, 17, 0] as Quad,
+  cx: 720, l: 160, r: 160, h: REST, /** The row over the song. */ loft: 0, a: [0, 0] as [number, number], up: 1, open: 0, hover: [0, 0, 17, 0] as Quad,
   /** Where it was pressed, how deep it gives; seconds since the ring went off there, and how strong that is. */ press: [0, 0, 0, 9] as Quad, ring: 0, wave: [0, 1, 0] as [number, number, number], bead: 1,
   /** The drop at the top, under the name of the room. */ tab: [0, 26, 0] as [number, number, number], shade: 1, hand: [-999, -999] as [number, number],
   /** Where something is written: there it lies still and a little darker. Middle and half size; how much. */ quiet: Array<number>(16).fill(0), still: [0, 0, 0, 0] as Quad,
@@ -33,24 +32,23 @@ export const glass = {
 const parts_: Partial<Record<Part, HTMLElement | null>> = {};
 export const hold = (name: Part) => (el: HTMLElement | null): void => { parts_[name] = el; if (el) { move(); write(); } };
 
-/** Slips of paper and labels that lie where the glass wants to go. It pushes them ahead of itself: how far depends on nothing but where the glass is, so they can never lie over it. */
-let papers: { el: HTMLElement; l: number; r: number; low: number; k: number; up: number; by: number; ours: boolean }[] = [], stale = false, roves = 0; const AHEAD = 8, SIDE = 40;
+/** Papers and labels that lie where the glass wants to go. It pushes them ahead of itself: how far depends on nothing but where the glass is, so they can never lie over it. */
+let papers: { el: HTMLElement; l: number; r: number; low: number; k: number; up: number }[] = [], stale = false, roves = 0; const AHEAD = 8, SIDE = 40;
 function measure(): void {
   stale = false; papers = []; // how far one is pushed is written on it, in pixels of the picture: that stays true when the view has changed its scale
-  for (const el of document.querySelectorAll<HTMLElement>('.pins .card, .pins .shop-label')) { const q = el.getBoundingClientRect(), k = el.closest<HTMLElement>('.pins')!.getBoundingClientRect().width / 1672, [x, y] = el.style.translate.split(' ').map((v) => parseFloat(v) * k || 0), by = x || 0, up = -(y || 0); if (q.width) papers.push({ el, l: q.left - by, r: q.right - by, low: q.bottom + up, k, up, by, ours: el.classList.contains('desk-slip') }); }
+  for (const el of document.querySelectorAll<HTMLElement>('.pins .card, .pins .shop-label')) { const q = el.getBoundingClientRect(), k = el.closest<HTMLElement>('.pins')!.getBoundingClientRect().width / 1672, up = -(parseFloat(el.style.translate.split(' ')[1]) * k || 0); if (q.width) papers.push({ el, l: q.left, r: q.right, low: q.bottom + up, k, up }); }
 }
-/** What the hand points at stays where it is: with the pointer on the slip, and for a second after it has left, the glass that goes down does not let the slip down with it. */
-let on = false, held = false, lets: ReturnType<typeof setTimeout> | undefined; const point = (now: boolean) => { if (now === on) return; on = now; clearTimeout(lets); if (now) held = true; else lets = setTimeout(() => { held = false; if (rests.x) { rests.to = 0; stale = true; go(); } }, 1000); };
-addEventListener('pointermove', (e) => point(!!(e.target as Element).closest?.('.desk-slip')), { passive: true }); document.documentElement.addEventListener('pointerleave', () => point(false));
-/** Open, the glass and the slip on the desk have the same two edges. A panel opened from the glass pushes the picture aside, but not the glass under the hand: then the slip stays with it, and both go to their new place once the hand has left. */
-function tie(): void { const p = papers.find((q) => q.ours); if (held && p?.up) return; const s = p?.el.hasAttribute('data-apart') ? undefined : need.slip, d = p && s && need.open ? s.x + s.w / 2 - (p.l + p.r) / 2 : 0; if (need.open) aside.set(Math.abs(d) < 1 ? 0 : d); else aside.to = 0; }
 function shove(): void {
-  if (!papers.length) return; const g = glass, x0 = g.a[0], x1 = g.a[1], top = high - FOOT - g.h - AHEAD; let any = false;
-  for (const p of papers) { const by = p.ours ? aside.x : 0, near = Math.min(soft(x1 - p.l - by, -SIDE, 0), soft(p.r + by - x0, -SIDE, 0)), lift = Math.max(0, p.low - top) * near * g.up; let up = lift; if (p.ours) { if (held && lift < p.up) rests.set(p.up); up = Math.max(lift, rests.x); } if (Math.abs(up - p.up) + Math.abs(by - p.by) > .04 || !up !== !p.up || !by !== !p.by) { p.up = up; p.by = by; p.el.style.translate = up || by ? `${(by / p.k).toFixed(2)}px ${(-up / p.k).toFixed(2)}px` : ''; } if (up || by) any = true; }
+  if (!papers.length) return; const g = glass, x0 = g.a[0], x1 = g.a[1], top = high - FOOT - g.h - g.loft - AHEAD; let any = false;
+  for (const p of papers) { const up = Math.max(0, p.low - top) * Math.min(soft(x1 - p.l, -SIDE, 0), soft(p.r - x0, -SIDE, 0)) * g.up; if (Math.abs(up - p.up) > .04 || !up !== !p.up) { p.up = up; p.el.style.translate = up ? `0px ${(-up / p.k).toFixed(2)}px` : ''; } if (up) any = true; }
   if (!any && !need.open) papers = [];
 }
-/** A slip that comes or goes while the glass is open, a picture that slides aside, or a label on its way to another place: that one is followed until it lies still. */
-const comes = new MutationObserver(() => { stale = true; roves = Math.max(roves, performance.now() + 80); /* a slip of another height takes its place only after this picture */ go(); }); onMap(() => { if (papers.length || need.open) { stale = true; go(); } });
+/** The row over the song belongs to the glass: it stands on it, and goes wherever that goes. */
+let row: { el: HTMLElement; mid: number } | null = null, at_ = '', seen_ = -1;
+/** The glass is wanted: for the player, and where a song has broken that, still for the row. */ const lies = () => !away && (there || !!row);
+function carry(): void { if (!row) return; const g = glass, { style } = row.el, a = Math.round(g.up * 100) / 100, v = `${((g.a[0] + g.a[1]) / 2 - row.mid).toFixed(2)}px ${(REST - g.h).toFixed(2)}px`; if (v !== at_) style.translate = at_ = v; if (a !== seen_) style.opacity = String(seen_ = a); }
+/** A paper that comes or goes while the glass is open, a picture that slides aside, or a label on its way to another place: that one is followed until it lies still. */
+const comes = new MutationObserver(() => { stale = true; roves = Math.max(roves, performance.now() + 80); /* one of another height takes its place only after this picture */ go(); }); onMap(() => { if (papers.length || need.open) { stale = true; go(); } });
 for (const t of ['transitionrun', 'transitionend'] as const) document.addEventListener(t, (e) => { if (e.propertyName !== 'top' || !(e.target as Element).closest?.('.pins')) return; roves = t === 'transitionrun' ? performance.now() + 500 : 0; if (need.open) { stale = true; go(); } });
 
 const go = () => { if (painted) wake(900); else if (!id) { last = 0; id = requestAnimationFrame(tick); } };
@@ -73,10 +71,12 @@ export const dock = {
   size(w: number, tall: number): void { const now = need.w !== w || high !== tall; need.w = w; high = tall; aim(); if (now) { for (const s of [cx, l, r]) s.set(s.to); stale = true; } move(); write(); go(); },
   /** Every picture of the stage draws the glass (and steps it) from now on, or nobody does: then it steps by itself. Only the stage knows, and says so. */
   on(draws: boolean): void { if (painted === draws) return; painted = draws; glass.snow = null; stale = true; move(); write(); go(); }, get painted(): boolean { return painted; },
-  /** The controls leave: the glass sinks into the picture. */
-  quiet(v: boolean): void { away = v; shade.to = v ? 0 : 1; show.to = v || !there ? 0 : 1; show.k = v ? 60 : 170; go(); },
-  /** The player is there, or a song has broken it: then no empty glass stays behind, and what it had pushed aside goes back. */
-  here(v: boolean): void { there = v; if (v) { show.to = away ? 0 : 1; if (first) show.set(show.to); go(); return; } under = null; ho.to = push.to = told_.to = 0; bead.to = 1; clearTimeout(soon); saying = null; show.to = 0; show.k = 170; dock.want({ open: false }); },
+  /** The controls leave: the glass sinks into the picture. `stays`: it has a word to say that somebody should find there, and only the names go. */
+  quiet(v: boolean, stays = false): void { shade.to = v ? 0 : 1; away = v && !stays; show.to = lies() ? 1 : 0; show.k = away ? 60 : 170; go(); },
+  /** The player is there, or a song has broken it: then no empty glass stays behind, unless the row over the song needs one, and what it had pushed aside goes back. */
+  here(v: boolean): void { there = v; if (v) { show.to = lies() ? 1 : 0; if (first) show.set(show.to); go(); return; } under = null; ho.to = push.to = told_.to = 0; bead.to = 1; clearTimeout(soon); saying = null; show.to = lies() ? 1 : 0; show.k = 170; dock.want({ open: false }); },
+  /** The row over the song: it lies there, this wide, in the place its room has for it; or it is gone. */
+  row(el: HTMLElement | null, x = 0, w = 0): void { row = el && { el, mid: x + w / 2 }; at_ = ''; seen_ = -1; loft.to = el ? LOFT : 0; if (show.x < .05) loft.set(loft.to); show.to = lies() ? 1 : 0; move(); carry(); go(); },
   /** The bead lies under this one, wherever it moves while the glass changes its form. */
   hover(el: HTMLElement, w = 17): void { under = el; wide = w; const [x, y] = middle(el); if (ho.x < .05) { hx.set(x); hy.set(y); hw.set(w * .7); } hx.to = x; hy.to = y; hw.to = w; ho.to = 1; go(); }, unhover(): void { under = null; ho.to = 0; go(); },
   get open(): boolean { return need.open; },
@@ -103,16 +103,16 @@ export const dock = {
 
 function step(dt: number): boolean {
   fall(); let busy = false; for (const s of all) if (calm.matches) { if (s.x !== s.to) { s.set(s.to); busy = true; } } else if (s.step(dt)) busy = true;
-  const g = glass; if (g.wave[2]) { g.wave[0] += g.wave[1] * dt / .78; if (g.wave[0] < -.2 || g.wave[0] > 1.2) g.wave[2] = 0; else busy = true; } if (g.press[3] < 1) { g.press[3] += dt; busy = true; } if (g.snow) { busy = true; if (!slide(g.snow, dt, g.l, g.r, g.h + FOOT)) g.snow = null; }
-  if (need.open && performance.now() < roves) stale = true; if (stale) { measure(); busy = true; } if (need.slip || aside.to) tie(); if (busy && under) { const [x, y] = middle(under); hx.to = x; hy.to = y; hw.to = wide; } if (busy && saying && told_.to) saying.x = amid(saying); if (busy) { move(); write(); } return busy;
+  const g = glass; if (g.wave[2]) { g.wave[0] += g.wave[1] * dt / .78; if (g.wave[0] < -.2 || g.wave[0] > 1.2) g.wave[2] = 0; else busy = true; } if (g.press[3] < 1) { g.press[3] += dt; busy = true; } if (g.snow) { busy = true; if (!slide(g.snow, dt, g.l, g.r, g.h + g.loft + FOOT)) g.snow = null; }
+  if (need.open && performance.now() < roves) stale = true; if (stale) { measure(); busy = true; } if (under && !under.isConnected) { dock.unhover(); busy = true; } if (busy && under) { const [x, y] = middle(under); hx.to = x; hy.to = y; hw.to = wide; } if (busy && saying && told_.to) saying.x = amid(saying); if (busy) { move(); write(); } return busy;
 }
 function move(): void {
-  const g = glass; g.cx = cx.x; g.l = l.x; g.r = r.x; g.h = h.x; g.a = [g.cx - g.l, g.cx + g.r]; g.up = clamp(show.x); g.open = clamp(open.x); g.hover[0] = hx.x; g.hover[1] = high - hy.x; g.hover[2] = hw.x + clamp(Math.abs(hx.v) * .012, 0, 9); g.hover[3] = clamp(ho.x) * g.up;
+  const g = glass; g.cx = cx.x; g.l = l.x; g.r = r.x; g.h = h.x; g.loft = Math.max(0, loft.x); g.a = [g.cx - g.l, g.cx + g.r]; g.up = clamp(show.x); g.open = clamp(open.x); g.hover[0] = hx.x; g.hover[1] = high - hy.x; g.hover[2] = hw.x + clamp(Math.abs(hx.v) * .012, 0, 9); g.hover[3] = clamp(ho.x) * g.up;
   g.press[2] = push.x; g.bead = bead.x; g.tab[0] = tx.x; g.tab[1] = tw.x + clamp(Math.abs(tx.v) * .018, 0, 26); g.tab[2] = clamp(to.x) * (painted ? clamp(shade.x) : 1); g.shade = clamp(shade.x);
   // The line goes up first and then out over the button, and comes back the same way. Never does it stand higher than the glass over it allows.
   const o = need.bare ? 0 : g.open, up = Math.min(soft(o, 0, .72), clamp((g.h - REST) / (OPEN - REST))), out = soft(o, .22, 1), rest = g.r - need.tail - LAST - TILL; g.line[0] = g.cx + mix(BEAD + THREAD, -g.l + PAD, out); g.line[1] = mix(g.cx + rest, g.a[1] - PAD + 5, out); /* the line keeps a little room for its traveller at that end */ g.line[2] = high - mix(ROW, LINE, up);
   const q = (i: number, x0: number, x1: number, y: number, hh: number, k: number) => { g.quiet.splice(i * 4, 4, (x0 + x1) / 2, high - y, Math.max(0, (x1 - x0) / 2), hh); g.still[i] = k; };
-  q(0, g.a[0] + WORDS - 4, g.a[0] + WORDS + text.x + 4, ROW, 17, text.x > 8 ? 1 : 0); q(1, g.cx + rest + TILL - 5, g.cx + g.r - 12, ROW, 9, 1 - soft(o, 0, .5)); q(2, g.a[0] + PAD, g.a[1] - PAD, TIMES, 6, need.bare ? 0 : soft(o, .3, .9));
+  q(0, g.a[0] + WORDS - 4, g.a[0] + WORDS + text.x + 4, ROW, 17, text.x > 8 ? 1 : 0); q(1, g.cx + rest + TILL - 5, g.cx + g.r - 12, ROW, 9, 1 - soft(o, 0, .5)); q(2, g.a[0] + PAD, g.a[1] - PAD, TIMES, 6, need.bare ? 0 : soft(o, .3, .9)); q(3, g.a[0] + 16, g.a[1] - 16, FOOT + g.h + g.loft / 2, 16, clamp(g.loft / LOFT));
 }
 function put(name: Part, x: number | null, a: number, extra = ''): void { const el = parts_[name]; if (el) set(el, `${x == null ? '' : `translate3d(${x.toFixed(1)}px,0,0)`}${extra}`, a); }
 function write(): void {
@@ -121,9 +121,9 @@ function write(): void {
   const [x0, x1, y] = g.line; put('line', x0 - g.cx, up * full, ` translateY(${(y - high).toFixed(1)}px)`); const line = parts_.line; if (line) { const w = `${Math.max(40, x1 - x0).toFixed(0)}px`; if (line.style.width !== w) line.style.width = w; }
   const say = saying && told_.x > .003 ? clamp(saying.x - g.cx, left + PAD + saying.half, right - PAD - saying.half) : 0, room = (x: number) => (saying ? 1 - clamp(told_.x) * (1 - soft(Math.abs(say - x) - saying.half, 14, 34)) : 1), /* a time makes way for the word that comes to stand there */ end = left + PAD + 14, far = right - PAD - 14;
   put('from', left + PAD, times * full * room(end), ` translateY(${rise.toFixed(1)}px)`); put('till', right - PAD, times * full * room(far), ` translateY(${rise.toFixed(1)}px)`); if (need.bare) put('say', left + WORDS, up * clamp(told_.x)); else put('say', say, times * clamp(told_.x), ` translateX(-50%) translateY(${((1 - clamp(told_.x)) * 3).toFixed(1)}px)`);
-  put('side', right, late, ` translateY(${rise.toFixed(1)}px)`); shove();
+  put('side', right, late, ` translateY(${rise.toFixed(1)}px)`); shove(); carry();
   const lie = (name: Part, x: number, w: number, a: number, extra = '') => { const el = parts_[name]; if (!el) return; const v = `${(w * 2).toFixed(1)}px`; if (el.style.width !== v) el.style.width = v; put(name, x - w, a, extra); }; lie('tab', g.tab[0], g.tab[1], g.tab[2]); // seen on pages, and where a room has something of its own hanging under the names
-  if (!painted) { const lens = parts_.lens; if (lens) { lens.style.opacity = up.toFixed(3); lens.style.transform = `translate3d(${left.toFixed(1)}px,0,0)`; lens.style.width = `${(g.a[1] - g.a[0]).toFixed(1)}px`; lens.style.height = `${g.h.toFixed(1)}px`; }
+  if (!painted) { const lens = parts_.lens; if (lens) { lens.style.opacity = up.toFixed(3); lens.style.transform = `translate3d(${left.toFixed(1)}px,0,0)`; lens.style.width = `${(g.a[1] - g.a[0]).toFixed(1)}px`; lens.style.height = `${(g.h + g.loft).toFixed(1)}px`; }
     lie('bead', g.hover[0] - g.cx, g.hover[2], g.hover[3], ` translateY(${(-(high - g.hover[1]) + 17).toFixed(1)}px)`); const t = clamp(g.press[3] / .5); put('ripple', g.press[0] - g.a[0], t < 1 ? g.ring * (1 - t) ** .8 : 0, ` translateY(${(g.press[1] - high + FOOT).toFixed(1)}px) scale(${((12 + 250 * (1 - (1 - t) ** 2)) / 262).toFixed(3)})`); }
   put('names', null, g.shade);
 }

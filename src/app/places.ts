@@ -1,7 +1,7 @@
 // The four things one can do here, the rooms where one does them, and what is remembered of the rooms.
 import type { SceneId } from '../stage/types.ts';
 
-/** Where one sits down to do something. The same slip lies in all six; they differ in what one sees and hears, and in how the painting tells the time. */
+/** Where one sits down to do something. The same row stands over the song in all six; they differ in what one sees and hears, and in how the painting tells the time. */
 export const PLACES: SceneId[] = ['desk', 'rest', 'brew', 'train', 'roof', 'house'];
 export interface Word { name: string; rooms: SceneId[] }
 /** In the order of the strip and of the number keys. */

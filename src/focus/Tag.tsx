@@ -1,5 +1,5 @@
-// The tag with the time: it hangs from the upper edge wherever one goes while something runs, always at the same spot. In a place it only comes when the slip has left,
-// and at the desk not at all, because the clock stands there. While something is held the slip stays, and says so itself. A click leads back to where one sat.
+// The tag with the time: it hangs from the upper edge wherever one goes while something runs, always at the same spot. In a place it only comes when the glass has left,
+// and at the desk not at all, because the clock stands there. While something is held the glass stays, and says so itself. A click leads back to where one sat.
 import { useEffect, useState } from 'react';
 import { been, go, isPlace, nav, seen } from '../app/nav.ts';
 import { NAMES } from '../app/places.ts';

@@ -2,6 +2,8 @@
 import { sideOf } from '../../scene/area.ts';
 /** Height at rest and open, the air under it, the round of its corners. In window pixels, like everything here. */
 export const REST = 52, OPEN = 104, FOOT = 12, ROUND = 21;
+/** Where one sits down to work it is a storey higher: there stands what this stretch is for (src/focus/Slip.tsx). */
+export const LOFT = 54;
 /** Middle of the row of buttons, from the lower edge of the window. It never changes: what the hand is going for stays where it is. Above it the times, and the line of the song. */
 export const ROW = FOOT + REST / 2, TIMES = FOOT + 57, LINE = FOOT + 75;
 /** The one edge sleeve, time and line stand on, seen from the end of the glass; where the words begin; the radius of the bead under the play button. */
@@ -18,12 +20,12 @@ export const THREAD = 16, TILL = 6, LAST = 16;
 const LONG = 84, SHORT = 40, THIN = 72;
 /** With less than this before somebody who sleeps the glass takes all of it, as under the paper; shorter than the second it cannot be. */
 const ROOMY = 560, LEAST = 466;
-/** Under the paper a name has room for six signs, also if it is shorter: the next song's stands whole while the hand holds the button in its place, and from song to song the button does not move. Beside the settings in a small window the line of the volume goes before such a name is cut, and if that is not enough the moon: 接下来 next to it says the same. */
+/** Under that row a name has room for six signs, also if it is shorter: the next song's stands whole while the hand holds the button in its place, and from song to song the button does not move. Beside the settings in a small window the line of the volume goes before such a name is cut, and if that is not enough the moon: 接下来 next to it says the same. */
 const NAME = 86;
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
 export interface Slip { x: number; w: number }
-/** Where the glass takes the slip of paper to be while a hand is on it: a panel that opens pushes the picture aside, but the glass only as far as the panel reaches. `was`: where it lay when the hand came. */
+/** Where the glass lies while a hand is on it: a panel that opens pushes the picture aside, but the glass only as far as the panel reaches. `was`: where it lay when the hand came. */
 export const stays = (was: Slip | undefined, now: Slip, free: number): Slip => (was && was.w <= free - 24 ? { x: Math.min(was.x, free - 12 - was.w), w: was.w } : now);
 
 export interface Need {
@@ -34,7 +36,7 @@ export interface Need {
   /** Where the play button stood when the hand came: it stays there while the hand does, whatever song comes next. */ stay?: number;
   /** Width of what stands at the right end at rest: the time, and the moon with its minutes. */ tail: number;
   /** The music is going to stop: open, the moon has a button. */ moon?: boolean;
-  /** The paper that lies over the glass on the desk: the glass is exactly as wide. When nothing is on it is shorter, and lies under its middle. */ slip?: Slip;
+  /** Where one sits down to work: the place of the glass, and how long the row over the song needs it. The same whether something is on or not. */ slip?: Slip;
   /** Somebody sleeps from here on: beside a panel the glass ends before that. */ until?: number;
 }
 export interface Form {
@@ -47,10 +49,10 @@ export interface Form {
 export function formOf(n: Need): Form {
   const free = n.w - sideOf(n.beside), hi = n.until == null || n.slip ? free - 14 : Math.min(free - 14, Math.max(14 + LEAST, n.until - 10)); if (hi < free - 14 && hi - 14 < ROOMY) n = { ...n, slip: { x: 14, w: hi - 14 } };
   const lo = n.slip?.x ?? 14, song = !n.wall && !n.bare, core = NEXT + AIR + (song ? HEART : 0) + LOUD + KEY + END, spare = n.slip || !song ? Infinity : hi - lo - WORDS - NEXT - NEAR - core - NAME, moon = !!n.moon && !n.bare && spare >= MOON, side = core + (moon ? MOON : 0), still = BEAD + THREAD + TILL + n.tail + LAST; // `side`: the right part without the line of the volume, `still`: the same at rest without the line of the song, `spare`: what a name of six signs leaves
-  const l0 = (t: number) => (n.wall ? BEAD + 12 : WORDS + t + (n.bare ? BEFORE + BEAD : NEXT + NEAR)), grows = n.wall ? 8 + NEXT - BEAD - 12 : 0, wide = n.slip && song ? n.slip.w : 0; // under the paper there is only so much: the line of the song and that of the volume get shorter for a longer name, and where there is very little the name comes before the volume. Elsewhere it goes by the window, not by what a panel leaves of it: whoever opens the panel from the glass can close it with a second click
+  const l0 = (t: number) => (n.wall ? BEAD + 12 : WORDS + t + (n.bare && !n.slip ? BEFORE + BEAD : NEXT + NEAR)), grows = n.wall ? 8 + NEXT - BEAD - 12 : 0, wide = n.slip && !n.wall ? n.slip.w : 0; // under that row there is only so much: the line of the song and that of the volume get shorter for a longer name, and where there is very little the name comes before the volume. Elsewhere it goes by the window, not by what a panel leaves of it: whoever opens the panel from the glass can close it with a second click
   const usual = Math.max(side + (spare - side + core < SHORT + 8 ? 0 : clamp(n.w * .036, SHORT + 8, 64)) - grows, still + (n.wall ? 112 : THIN)), most = wide ? wide - l0(0) - Math.max(side + (wide < 500 ? 0 : SHORT), still + THIN) : Math.min(clamp(free * .16, 132, 260), hi - lo - l0(0) - (n.bare ? side - NEXT + BEAD + LONG : usual)), keep = !wide ? n.text : n.stay != null ? n.stay - lo - l0(0) : Math.max(n.text, NAME), text = n.wall ? 0 : clamp(keep, 30, most);
-  const r0 = n.bare ? BEAD + (n.tail ? THREAD - 2 + n.tail + LAST : n.wall ? 12 : 15) : wide ? wide - l0(text) : usual, l1 = l0(text) + (n.bare ? 0 : grows), lone = side - NEXT - AIR + BEAD + 14, mid = (l0(text) - r0) / 2, r1 = n.bare ? (n.slip ? Math.min(lone + 64, n.slip.w / 2 - mid) : lone + 64) : r0 + grows, air = r1 - (n.bare ? lone : side); // `lone`: the right part when nothing is on, `mid`: from the middle of the glass at rest to the button
-  const cx = n.slip ? lo + (n.bare ? n.slip.w / 2 + mid : l1) : clamp(n.stay ?? free / 2 + mid, lo + l1, Math.max(lo + l1, hi - Math.max(r0, r1))), l = n.open ? l1 : l0(text), r = n.open ? r1 : r0;
+  const r0 = wide ? wide - l0(text) : n.bare ? BEAD + (n.tail ? THREAD - 2 + n.tail + LAST : n.wall ? 12 : 15) : usual, l1 = l0(text) + (n.bare ? 0 : grows), lone = side - NEXT - AIR + BEAD + 14, mid = (l0(text) - r0) / 2, r1 = wide ? r0 : n.bare ? lone + 64 : r0 + grows, air = r1 - (n.bare ? lone : side); // `lone`: the right part when nothing is on, `mid`: from the middle of the glass at rest to the button
+  const cx = wide ? lo + l1 : clamp(n.stay ?? free / 2 + mid, lo + l1, Math.max(lo + l1, hi - Math.max(r0, r1))), l = n.open ? l1 : l0(text), r = n.open ? r1 : r0;
   return { cx, l, r, h: n.open && !n.bare ? OPEN : REST, text, heart: song, moon, loud: air < SHORT ? 0 : Math.min(n.bare ? 64 : LONG, air) }; // the line of the volume is as long before one sees it: it does not push its button aside while it comes
 }
 
